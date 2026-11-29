@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0a0716" />
+<title>الساحر — لعبة إشارات الإيد</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='%23c084fc'/%3E%3C/svg%3E" />
+<style>
+  :root{ --bg:#0a0716; --fg:#f2ecff; --dim:#a79cc7; --accent:#c084fc; --accent2:#5ee7ff; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  #c{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+  #v{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;top:0;left:0}
+
+  .hud{position:fixed;top:0;left:0;right:0;direction:ltr;display:flex;align-items:flex-start;
+    justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 0;
+    pointer-events:none;font-variant-numeric:tabular-nums;z-index:5}
+  .hud .score{font-size:clamp(22px,4.6vw,34px);font-weight:800;text-shadow:0 2px 16px rgba(0,0,0,.85)}
+  .hud .score small{display:block;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.06em}
+  .hud .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .hud .lives{font-size:20px;letter-spacing:2px;line-height:1}
+  .hud .wave{font-size:12px;color:var(--dim);font-weight:700}
+
+  .bottom{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;
+    display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;padding:0 8px}
+  .now{display:inline-block;min-width:150px;padding:7px 16px;border-radius:99px;
+    background:rgba(16,10,32,.72);border:1px solid rgba(255,255,255,.14);font-size:13.5px;font-weight:800;
+    color:var(--dim);backdrop-filter:blur(8px);transition:color .15s,border-color .15s}
+  .now.hot{color:#fff;border-color:rgba(192,132,252,.8);box-shadow:0 0 26px rgba(192,132,252,.35)}
+  .guide{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:98vw}
+  .g{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;
+    background:rgba(16,10,32,.7);border:1px solid rgba(255,255,255,.12);
+    font-size:11.5px;font-weight:700;color:var(--dim);backdrop-filter:blur(8px);
+    transition:color .15s,border-color .15s,box-shadow .15s}
+  .g .ic{font-size:16px;line-height:1}
+  .g.on{color:#fff;border-color:var(--c);box-shadow:0 0 18px rgba(192,132,252,.4);background:rgba(40,22,64,.85)}
+  @media (max-width:400px){ .g{font-size:10.5px;padding:4px 7px} .g .ic{font-size:14px} }
+
+  .combo{position:fixed;top:calc(84px + env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:5;
+    font-size:clamp(16px,3.4vw,24px);font-weight:900;color:var(--accent);opacity:0;transform:scale(.9);
+    transition:opacity .16s,transform .16s;pointer-events:none;text-shadow:0 0 22px rgba(192,132,252,.6)}
+  .combo.on{opacity:1;transform:scale(1)}
+
+  .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:radial-gradient(120% 90% at 50% 0%,rgba(192,132,252,.14),transparent 60%),rgba(6,4,14,.85);
+    backdrop-filter:blur(10px);overflow:auto}
+  .screen.hidden{display:none}
+  .card{width:min(600px,100%);background:linear-gradient(180deg,rgba(30,20,52,.96),rgba(14,10,28,.97));
+    border:1px solid rgba(255,255,255,.10);border-radius:22px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.65);text-align:right}
+  .kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:800;margin-bottom:8px}
+  h1{margin:0 0 4px;font-size:clamp(28px,7vw,40px);line-height:1.1}
+  .en{font-size:11px;color:var(--dim);letter-spacing:.18em;margin-bottom:14px;direction:ltr;text-align:right}
+  .lead{margin:0 0 14px;font-size:14.5px;line-height:1.7;color:#d6cdee}
+  .spells{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+  .spell{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+  .spell .ic{font-size:22px;line-height:1}
+  .spell .tx b{display:block;font-size:13.5px}
+  .spell .tx span{font-size:11.5px;color:var(--dim)}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px 18px;font-size:17px;font-weight:800;
+    color:#12061f;background:linear-gradient(135deg,#e9d5ff,#c084fc 45%,#5ee7ff);
+    box-shadow:0 12px 34px rgba(192,132,252,.3);cursor:pointer;font-family:inherit}
+  .btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(255,255,255,.18);box-shadow:none;margin-top:10px}
+  .hint{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;min-height:18px}
+  .big{font-size:clamp(44px,11vw,60px);font-weight:900;line-height:1;margin:6px 0;color:#fff;text-shadow:0 0 40px rgba(192,132,252,.4)}
+  .statline{display:flex;gap:18px;color:var(--dim);font-size:13px;margin-bottom:16px}
+  .statline b{color:var(--fg)}
+  @media (max-width:420px){ .card{padding:20px 16px} .spells{grid-template-columns:1fr} .lead{font-size:13.5px} }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted autoplay></video>
+
+<div class="hud">
+  <div class="score"><span id="score">0</span><small>نقاط</small></div>
+  <div class="right"><div class="lives" id="lives">❤❤❤</div><div class="wave" id="wave">الموجة 1</div></div>
+</div>
+<div class="combo" id="comboEl"></div>
+<div class="bottom"><span class="now" id="nowCast">ارفع إيدك</span><div class="guide" id="guide"></div></div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <div class="kicker">نموذج تاني · إشارات الإيد</div>
+    <h1>الساحر</h1>
+    <div class="en">THE WIZARD</div>
+    <p class="lead">أرواح بتنزل من فوق، وكل روح محتاجة تعويذة معينة. اعمل الإشارة بإيدك قدام الكاميرا، والتعويذة تنزل وتفجّرها.</p>
+    <div class="spells">
+      <div class="spell"><div class="ic">🖐</div><div class="tx"><b>كف مفتوح</b><span>درع ينفجر</span></div></div>
+      <div class="spell"><div class="ic">✊</div><div class="tx"><b>قبضة</b><span>موجة صدمة</span></div></div>
+      <div class="spell"><div class="ic">✌️</div><div class="tx"><b>صباعين</b><span>برق من فوق</span></div></div>
+      <div class="spell"><div class="ic">🤏</div><div class="tx"><b>قرص</b><span>كرة نار</span></div></div>
+    </div>
+    <button class="btn" id="startBtn" type="button">ابدأ</button>
+    <div class="hint">كل روح عليها الإشارة اللي محتاجاها — اعمل نفس الإشارة بإيدك. الدليل فاضل تحت طول اللعب. ٣ قلوب بس: لو روح وصلت لتحت تخسر قلب. مفيش كاميرا؟ دوس على الروح بإيدك على الشاشة.</div>
+  </div>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <div class="card">
+    <div class="kicker">خلصت القلوب</div>
+    <h1 id="endTitle">محاولة حلوة</h1>
+    <div class="big" id="endScore">0</div>
+    <div class="statline"><span>أعلى موجة: <b id="endWave">1</b></span><span>أطول كومبو: <b id="endCombo">x1</b></span></div>
+    <button class="btn" id="againBtn" type="button">العب تاني</button>
+    <button class="btn ghost" id="backBtn" type="button">الشاشة الأولى</button>
+  </div>
+</div>
+
+<script type="module">
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false });
+const video = document.getElementById('v');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const waveEl = document.getElementById('wave');
+const comboEl = document.getElementById('comboEl');
+const nowCast = document.getElementById('nowCast');
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.has('demo');
+
+let W = 0, H = 0, DPR = 1, U = 1, bgGrad = null;
+function resize(){
+  DPR = Math.min(1.6, window.devicePixelRatio || 1);
+  W = Math.max(1, Math.floor(innerWidth * DPR));
+  H = Math.max(1, Math.floor(innerHeight * DPR));
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  U = Math.min(W, H) / 700;
+  bgGrad = ctx.createRadialGradient(W / 2, H * 0.2, 0, W / 2, H * 0.3, Math.max(W, H) * 0.85);
+  bgGrad.addColorStop(0, 'rgba(58,32,92,0.55)');
+  bgGrad.addColorStop(1, 'rgba(5,3,12,0.95)');
+}
+addEventListener('resize', resize, { passive: true });
+resize();
+
+const SPELLS = {
+  palm:    { hue: 185, name: 'درع',        icon: '🖐',  color: '#5ee7ff' },
+  fist:    { hue: 28,  name: 'موجة صدمة', icon: '✊',  color: '#ffa53d' },
+  victory: { hue: 275, name: 'برق',        icon: '✌️', color: '#c084fc' },
+  pinch:   { hue: 348, name: 'كرة نار',   icon: '🤏', color: '#ff5d7e' }
+};
+const TYPES = ['palm', 'fist', 'victory', 'pinch'];
+
+const S = {
+  phase: 'idle',
+  mode: 'pointer',
+  score: 0, bestCombo: 1, combo: 1, comboTimer: 0,
+  lives: 3, wave: 1, killed: 0,
+  t: 0, spawnAcc: 0,
+  enemies: [], spells: [], particles: [], rings: [], popups: [], bolts: [],
+  hands: [], skeleton: null,
+  pointer: { x: 0, y: 0, active: false },
+  cameraReady: false, trackerReady: false,
+  shake: 0, flash: 0, hurt: 0,
+  pending: null, pendingSince: 0, lastFire: 0, current: null,
+  noHandFor: 0
+};
+
+/* ---------- gesture guide chips ---------- */
+const guideEl = document.getElementById('guide');
+const chips = {};
+for (const key of TYPES){
+  const sp = SPELLS[key];
+  const el = document.createElement('div');
+  el.className = 'g';
+  el.style.setProperty('--c', sp.color);
+  const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = sp.icon;
+  const nm = document.createElement('span'); nm.textContent = sp.name;
+  el.appendChild(ic); el.appendChild(nm);
+  guideEl.appendChild(el);
+  chips[key] = el;
+}
+let lastChip = 'x';
+function paintChips(cur){
+  if (cur === lastChip) return;
+  lastChip = cur;
+  for (const k of TYPES) chips[k].classList.toggle('on', k === cur);
+}
+
+/* ---------- audio ---------- */
+let AC = null;
+function audioCtx(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function beep(freq, dur, type = 'triangle', vol = 0.10){
+  const ac = audioCtx(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur + 0.03);
+}
+
+/* ---------- sprites ---------- */
+const orbSprites = new Map();
+function orbSprite(hue){
+  const key = Math.round(hue / 15) * 15;
+  let cv = orbSprites.get(key);
+  if (cv) return cv;
+  const N = 128;
+  cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(N * 0.38, N * 0.32, N * 0.05, N / 2, N / 2, N / 2);
+  grd.addColorStop(0, `hsla(${key}, 95%, 88%, 1)`);
+  grd.addColorStop(0.45, `hsla(${key}, 88%, 62%, 0.85)`);
+  grd.addColorStop(1, `hsla(${key}, 90%, 40%, 0.05)`);
+  g.beginPath(); g.arc(N / 2, N / 2, N / 2 - 1, 0, Math.PI * 2); g.fillStyle = grd; g.fill();
+  g.lineWidth = 3; g.strokeStyle = `hsla(${key}, 100%, 86%, 0.9)`;
+  g.beginPath(); g.arc(N / 2, N / 2, N / 2 - 2, 0, Math.PI * 2); g.stroke();
+  orbSprites.set(key, cv);
+  return cv;
+}
+
+/* ---------- camera + tracking ---------- */
+async function startCamera(){
+  if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false
+    });
+  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+  video.srcObject = stream;
+  await new Promise((res) => {
+    if (video.readyState >= 2) return res();
+    video.onloadeddata = () => res();
+    setTimeout(res, 4000);
+  });
+  try { await video.play(); } catch (e) {}
+  S.cameraReady = video.videoWidth > 0;
+  return S.cameraReady;
+}
+
+let landmarker = null, lastVideoTime = -1, lastDetectAt = 0;
+
+async function initTracker(){
+  const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = {
+    baseOptions: {
+      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+      delegate: 'GPU'
+    },
+    runningMode: 'VIDEO',
+    numHands: 1,
+    minHandDetectionConfidence: 0.5,
+    minHandPresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  };
+  try {
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  } catch (e) {
+    opts.baseOptions.delegate = 'CPU';
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  }
+  S.trackerReady = !!landmarker;
+  return S.trackerReady;
+}
+
+function mapPoint(nx, ny){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const scale = Math.max(W / vw, H / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (W - dw) / 2, oy = (H - dh) / 2;
+  return { x: ox + (1 - nx) * dw, y: oy + ny * dh };
+}
+
+/* ---------- gesture recognition ---------- */
+function d2(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+const TIPS = [8, 12, 16, 20];
+const PIPS = [6, 10, 14, 18];
+
+function classify(lm){
+  if (!lm || lm.length < 21) return null;
+  const wrist = lm[0];
+  const scale = d2(lm[0], lm[9]) || 0.08;          // wrist to middle knuckle
+  const ext = TIPS.map((t, i) => d2(lm[t], wrist) > d2(lm[PIPS[i]], wrist) * 1.16);
+  const [i1, i2, i3, i4] = ext;
+  const pinchDist = d2(lm[4], lm[8]);
+  const indexOut = d2(lm[8], wrist) > d2(lm[5], wrist) * 1.06;
+  // pinch: thumb tip on index tip, index not folded away, middle folded
+  if (pinchDist < scale * 0.62 && indexOut && !i2) return 'pinch';
+  if (i1 && i2 && !i3 && !i4) return 'victory';
+  if (i1 && i2 && i3 && i4) return 'palm';
+  if (!i1 && !i2 && !i3 && !i4) return 'fist';
+  return null;
+}
+
+function detectHands(now){
+  if (!landmarker || !video.videoWidth) return;
+  if (video.currentTime === lastVideoTime) return;
+  if (now - lastDetectAt < 28) return;
+  lastDetectAt = now; lastVideoTime = video.currentTime;
+  let res = null;
+  try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  const hands = (res && res.landmarks) || [];
+  if (!hands.length){ S.hands = []; S.skeleton = null; S.current = null; return; }
+  const lm = hands[0];
+  S.skeleton = lm.map(p => mapPoint(p.x, p.y));
+  const tip = mapPoint(lm[8].x, lm[8].y);
+  S.hands = [{ x: tip.x, y: tip.y, seen: now }];
+  S.current = classify(lm);
+
+  if (S.current){
+    if (S.current !== S.pending){ S.pending = S.current; S.pendingSince = now; }
+    else if (now - S.pendingSince > 110 && now - S.lastFire > 420){
+      S.lastFire = now;
+      cast(S.current, tip);
+      S.pending = null;
+    }
+  } else {
+    S.pending = null;
+  }
+}
+
+/* ---------- game ---------- */
+function hudZone(){ return Math.max(96 * U, H * 0.10); }
+function bottomLine(){ return H - Math.max(118 * U, H * 0.135); }
+
+function spawnEnemy(){
+  const type = TYPES[Math.floor(Math.random() * TYPES.length)];
+  const r = (44 + Math.random() * 18) * U;
+  const top = hudZone() + r;
+  S.enemies.push({
+    x: r + Math.random() * Math.max(1, W - 2 * r),
+    y: top,
+    r,
+    vy: (16 + Math.random() * 10 + S.wave * 4) * U,
+    type,
+    hue: SPELLS[type].hue,
+    wob: Math.random() * Math.PI * 2,
+    vx: (Math.random() - 0.5) * 16 * U
+  });
+}
+
+function burst(x, y, hue, count){
+  for (let k = 0; k < count; k++){
+    const a = Math.random() * Math.PI * 2;
+    const sp = (90 + Math.random() * 320) * U;
+    S.particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40 * U,
+      life: 0.5 + Math.random() * 0.5, hue: (hue + Math.random() * 50 - 25 + 360) % 360,
+      size: (2 + Math.random() * 4) * U
+    });
+  }
+}
+
+function killEnemy(idx, pts){
+  const e = S.enemies[idx];
+  if (!e) return;
+  S.enemies.splice(idx, 1);
+  S.killed++;
+  S.score += pts;
+  scoreEl.textContent = S.score;
+  burst(e.x, e.y, e.hue, 16 + Math.floor(S.combo * 2));
+  S.rings.push({ x: e.x, y: e.y, r: e.r * 0.5, max: e.r * 3, life: 0.5, maxLife: 0.5, hue: e.hue });
+  S.popups.push({ x: e.x, y: e.y - e.r * 0.4, text: '+' + pts, life: 0.9, maxLife: 0.9, hue: e.hue });
+  if (S.killed % 8 === 0){ S.wave++; waveEl.textContent = 'الموجة ' + S.wave; beep(520, 0.18, 'sine', 0.07); }
+  if (navigator.vibrate) { try { navigator.vibrate(20); } catch (err) {} }
+}
+
+function cast(type, origin){
+  const hue = SPELLS[type].hue;
+  // the lowest enemy that needs this spell
+  let target = -1, bestY = -1;
+  for (let i = 0; i < S.enemies.length; i++){
+    if (S.enemies[i].type === type && S.enemies[i].y > bestY){ bestY = S.enemies[i].y; target = i; }
+  }
+  const tgt = target >= 0 ? S.enemies[target] : null;
+
+  S.spells.push({ type, x0: origin.x, y0: origin.y, x1: tgt ? tgt.x : origin.x, y1: tgt ? tgt.y : origin.y - 120 * U, t: 0, dur: type === 'pinch' ? 0.28 : 0.22 });
+
+  if (type === 'victory'){
+    S.bolts.push({ x: tgt ? tgt.x : origin.x, y: 0, y1: tgt ? tgt.y : origin.y, life: 0.3, maxLife: 0.3, hue });
+    beep(1200, 0.10, 'sawtooth', 0.07); beep(700, 0.16, 'sine', 0.05);
+  } else if (type === 'fist'){
+    S.rings.push({ x: origin.x, y: origin.y, r: 12 * U, max: 220 * U, life: 0.4, maxLife: 0.4, hue });
+    beep(150, 0.16, 'square', 0.09);
+  } else if (type === 'palm'){
+    S.rings.push({ x: origin.x, y: origin.y, r: 18 * U, max: 260 * U, life: 0.5, maxLife: 0.5, hue });
+    beep(520, 0.18, 'sine', 0.08);
+  } else {
+    beep(300, 0.10, 'triangle', 0.08);
+  }
+
+  if (tgt){
+    const pts = 10 * S.combo;
+    S.bestCombo = Math.max(S.bestCombo, S.combo);
+    S.combo = Math.min(9, S.combo + 1);
+    S.comboTimer = 1.6;
+    S.shake = Math.min(14, 4 + S.combo) * U;
+    const delay = type === 'pinch' ? 220 : 0;
+    setTimeout(() => {
+      const i = S.enemies.indexOf(tgt);
+      if (i >= 0) killEnemy(i, pts);
+      else if (type === 'pinch') burst(tgt.x, tgt.y, hue, 12);
+    }, delay);
+    if (type === 'pinch') setTimeout(() => burst(tgt.x, tgt.y, hue, 14), delay);
+  } else {
+    // wasted cast: still shows the spell
+    S.rings.push({ x: origin.x, y: origin.y, r: 10 * U, max: 90 * U, life: 0.3, maxLife: 0.3, hue });
+  }
+}
+
+function resetGame(){
+  S.score = 0; S.combo = 1; S.bestCombo = 1; S.comboTimer = 0;
+  S.lives = 3; S.wave = 1; S.killed = 0; S.t = 0; S.spawnAcc = 0;
+  S.enemies = []; S.spells = []; S.particles = []; S.rings = []; S.popups = []; S.bolts = [];
+  S.shake = 0; S.flash = 0; S.hurt = 0; S.pending = null; S.lastFire = 0; S.noHandFor = 0;
+  scoreEl.textContent = '0';
+  livesEl.textContent = '❤❤❤';
+  waveEl.textContent = 'الموجة 1';
+  for (let i = 0; i < 3; i++) spawnEnemy();
+}
+
+function setCast(text, hot){
+  if (nowCast.textContent !== text) nowCast.textContent = text;
+  nowCast.classList.toggle('hot', !!hot);
+}
+
+async function begin(){
+  startScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  audioCtx();
+  resetGame();
+  S.phase = 'playing';
+  setCast('بجهز الكاميرا…', false);
+
+  if (DEMO){ S.mode = 'demo'; setCast('وضع تجربة', true); return; }
+
+  try {
+    const cam = await startCamera();
+    if (!cam) throw new Error('no-frames');
+    S.mode = 'hands';
+    setCast('بجهز متابعة اليد…', false);
+    const ok = await initTracker();
+    if (!ok) throw new Error('tracker');
+    setCast('ارفع إيدك', false);
+  } catch (e) {
+    S.mode = 'pointer';
+    setCast('مفيش كاميرا — دوس على الروح', false);
+  }
+}
+
+function endGame(){
+  S.phase = 'over';
+  document.getElementById('endScore').textContent = S.score;
+  document.getElementById('endWave').textContent = S.wave;
+  document.getElementById('endCombo').textContent = 'x' + S.bestCombo;
+  document.getElementById('endTitle').textContent = S.score >= 500 ? 'ساحر حقيقي' : S.score >= 200 ? 'تمام كده' : 'محاولة حلوة';
+  endScreen.classList.remove('hidden');
+  setCast('خلصت', false);
+  beep(200, 0.3, 'sine', 0.08);
+}
+
+document.getElementById('startBtn').addEventListener('click', begin);
+document.getElementById('againBtn').addEventListener('click', begin);
+document.getElementById('backBtn').addEventListener('click', () => {
+  endScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  S.phase = 'idle';
+});
+
+/* ---------- pointer fallback ---------- */
+function toCanvas(ev){
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * DPR, y: (ev.clientY - r.top) * DPR };
+}
+canvas.addEventListener('pointermove', (ev) => {
+  const p = toCanvas(ev); S.pointer.x = p.x; S.pointer.y = p.y; S.pointer.active = true;
+}, { passive: true });
+canvas.addEventListener('pointerdown', (ev) => {
+  const p = toCanvas(ev); S.pointer.x = p.x; S.pointer.y = p.y; S.pointer.active = true;
+  if (S.phase !== 'playing' || S.mode !== 'pointer') return;
+  for (let i = S.enemies.length - 1; i >= 0; i--){
+    const e = S.enemies[i];
+    if (Math.hypot(p.x - e.x, p.y - e.y) < e.r * 1.15){
+      S.combo = Math.min(9, S.combo + 1); S.comboTimer = 1.6;
+      killEnemy(i, 10 * S.combo);
+      break;
+    }
+  }
+}, { passive: true });
+
+/* ---------- drawing ---------- */
+function drawBackground(){
+  ctx.fillStyle = '#0a0716';
+  ctx.fillRect(0, 0, W, H);
+  if (S.cameraReady && video.videoWidth){
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    const scale = Math.max(W / video.videoWidth, H / video.videoHeight);
+    const dw = video.videoWidth * scale, dh = video.videoHeight * scale;
+    ctx.translate(W / 2, H / 2); ctx.scale(-1, 1);
+    ctx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+  } else if (bgGrad){
+    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+  }
+  // ground line
+  const by = bottomLine();
+  ctx.strokeStyle = 'rgba(192,132,252,.28)';
+  ctx.lineWidth = 2 * U;
+  ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(W, by); ctx.stroke();
+}
+
+function drawSkeleton(){
+  if (!S.skeleton || S.mode !== 'hands') return;
+  const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+                [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+  ctx.save();
+  ctx.strokeStyle = 'rgba(150,230,255,0.55)';
+  ctx.lineWidth = 2 * U;
+  for (const [a, b] of CONN){
+    const p = S.skeleton[a], q = S.skeleton[b];
+    if (!p || !q) continue;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(200,245,255,0.85)';
+  for (const p of S.skeleton){
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.6 * U, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawEnemies(dt){
+  const by = bottomLine();
+  for (let i = S.enemies.length - 1; i >= 0; i--){
+    const e = S.enemies[i];
+    e.wob += dt * 1.6;
+    e.y += e.vy * dt;
+    e.x += (e.vx + Math.cos(e.wob) * 14 * U) * dt;
+    if (e.x < e.r){ e.x = e.r; e.vx = Math.abs(e.vx); }
+    if (e.x > W - e.r){ e.x = W - e.r; e.vx = -Math.abs(e.vx); }
+
+    ctx.drawImage(orbSprite(e.hue), e.x - e.r, e.y - e.r, e.r * 2, e.r * 2);
+    ctx.font = `${Math.round(e.r * 0.95)}px system-ui, "Noto Color Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(SPELLS[e.type].icon, e.x, e.y + e.r * 0.04);
+
+    // danger pulse near the ground
+    if (e.y > by - 160 * U){
+      const k = Math.min(1, (e.y - (by - 160 * U)) / (160 * U));
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * (1 + 0.12 * Math.sin(S.t * 12)), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,90,110,${0.25 + 0.55 * k})`;
+      ctx.lineWidth = 3 * U;
+      ctx.stroke();
+    }
+
+    if (e.y > by){
+      S.enemies.splice(i, 1);
+      S.lives--;
+      S.hurt = 0.5; S.shake = 18 * U;
+      livesEl.textContent = '❤'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, 3 - S.lives));
+      beep(120, 0.25, 'sawtooth', 0.10);
+      if (navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (err) {} }
+      if (S.lives <= 0) endGame();
+    }
+  }
+}
+
+function drawSpells(dt){
+  for (let i = S.spells.length - 1; i >= 0; i--){
+    const s = S.spells[i];
+    s.t += dt;
+    const k = Math.min(1, s.t / s.dur);
+    const hue = SPELLS[s.type].hue;
+    if (s.type === 'pinch'){
+      const x = s.x0 + (s.x1 - s.x0) * k, y = s.y0 + (s.y1 - s.y0) * k;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(orbSprite(hue), x - 22 * U, y - 22 * U, 44 * U, 44 * U);
+      ctx.restore();
+    } else if (s.type === 'fist' || s.type === 'palm'){
+      // ring is drawn in rings[]; nothing extra
+    } else if (s.type === 'victory'){
+      // bolt drawn in bolts[]
+    }
+    if (s.t >= s.dur) S.spells.splice(i, 1);
+  }
+
+  for (let i = S.bolts.length - 1; i >= 0; i--){
+    const b = S.bolts[i];
+    b.life -= dt;
+    if (b.life <= 0){ S.bolts.splice(i, 1); continue; }
+    const a = b.life / b.maxLife;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `hsla(${b.hue},100%,80%,${a})`;
+    ctx.lineWidth = 5 * U;
+    ctx.beginPath();
+    let x = b.x;
+    ctx.moveTo(x, b.y);
+    const steps = 8;
+    for (let s = 1; s <= steps; s++){
+      const yy = b.y + (b.y1 - b.y) * (s / steps);
+      const xx = b.x + (Math.random() - 0.5) * 26 * U;
+      ctx.lineTo(xx, yy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawEffects(dt){
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = S.particles.length - 1; i >= 0; i--){
+    const p = S.particles[i];
+    p.life -= dt;
+    if (p.life <= 0){ S.particles.splice(i, 1); continue; }
+    p.vy += 520 * U * dt; p.vx *= (1 - 1.6 * dt);
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const a = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.5 + a), 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue}, 100%, 68%, ${a})`;
+    ctx.fill();
+  }
+  for (let i = S.rings.length - 1; i >= 0; i--){
+    const r = S.rings[i];
+    r.life -= dt;
+    if (r.life <= 0){ S.rings.splice(i, 1); continue; }
+    const k = 1 - r.life / r.maxLife;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r + (r.max - r.r) * k, 0, Math.PI * 2);
+    ctx.lineWidth = 5 * U * (1 - k) + 1;
+    ctx.strokeStyle = `hsla(${r.hue}, 100%, 78%, ${0.8 * (1 - k)})`;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  for (let i = S.popups.length - 1; i >= 0; i--){
+    const p = S.popups[i];
+    p.life -= dt;
+    if (p.life <= 0){ S.popups.splice(i, 1); continue; }
+    const k = 1 - p.life / p.maxLife;
+    ctx.globalAlpha = Math.max(0, 1 - k * 1.1);
+    ctx.font = `800 ${Math.round(28 * U)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `hsl(${p.hue}, 100%, 82%)`;
+    ctx.fillText(p.text, p.x, p.y - k * 60 * U);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- loop ---------- */
+let prev = performance.now();
+let lastComboShown = -1;
+function frame(now){
+  const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+  prev = now;
+
+  if (S.phase === 'playing'){
+    if (S.mode === 'hands') detectHands(now);
+    S.t += dt;
+
+    if (S.comboTimer > 0){ S.comboTimer -= dt; if (S.comboTimer <= 0) S.combo = 1; }
+    if (S.combo !== lastComboShown){
+      lastComboShown = S.combo;
+      comboEl.textContent = S.combo > 1 ? 'x' + S.combo + ' كومبو' : '';
+      comboEl.classList.toggle('on', S.combo > 1);
+    }
+
+    paintChips(S.mode === 'hands' ? S.current : null);
+
+    if (S.mode === 'hands' && S.trackerReady){
+      if (S.current){
+        const sp = SPELLS[S.current];
+        setCast(sp.icon + ' ' + sp.name, true);
+        S.noHandFor = S.t;
+      } else if (S.hands.length){
+        setCast('افتح إيدك أو اقبضها', false);
+        S.noHandFor = S.t;
+      } else if (S.t - S.noHandFor > 2.5){
+        setCast('قرب إيدك من الكاميرا', false);
+      }
+    }
+
+    if (S.mode === 'demo'){
+      if (!S.demoNext || S.t > S.demoNext){
+        S.demoNext = S.t + 1.1;
+        cast(TYPES[Math.floor(Math.random() * TYPES.length)], { x: W * (0.3 + Math.random() * 0.4), y: H * 0.55 });
+      }
+    }
+
+    S.spawnAcc += dt;
+    const target = 2 + Math.min(6, Math.floor(S.wave * 0.8));
+    if (S.enemies.length < target && S.spawnAcc > Math.max(0.7, 1.7 - S.wave * 0.12)){
+      S.spawnAcc = 0; spawnEnemy();
+    }
+
+    drawBackground();
+    ctx.save();
+    if (S.shake > 0.3){
+      ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+      S.shake *= 0.88;
+    }
+    drawEnemies(dt);
+    drawSpells(dt);
+    drawEffects(dt);
+    drawSkeleton();
+    ctx.restore();
+
+    if (S.hurt > 0.002){
+      ctx.fillStyle = `rgba(255,60,90,${S.hurt * 0.35})`;
+      ctx.fillRect(0, 0, W, H);
+      S.hurt *= 0.88;
+    }
+  } else {
+    drawBackground();
+    if (S.enemies.length){ drawEnemies(dt); drawEffects(dt); }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* test hook: lets a headless check exercise gesture recognition and casting */
+window.__wiz = { classify, cast, S, spawnEnemy, TYPES, SPELLS };
+
+setCast(DEMO ? 'وضع تجربة' : 'ارفع إيدك', false);
+if (DEMO) begin();
+</script>
+</body>
+</html>
