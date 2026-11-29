@@ -58,7 +58,6 @@
   .btn:active{transform:translateY(1px)}
   .btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(255,255,255,.18);box-shadow:none;margin-top:10px}
   .hint{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;min-height:18px}
-  .hint.warn{color:#ffc37a}
   .big{font-size:clamp(46px,12vw,64px);font-weight:900;line-height:1;margin:4px 0 2px;color:#fff;
     text-shadow:0 0 40px rgba(94,231,255,.35)}
   .statline{display:flex;gap:18px;justify-content:flex-start;color:var(--dim);font-size:13px;margin-bottom:18px}
@@ -121,21 +120,23 @@ const endScreen = document.getElementById('endScreen');
 const startBtn = document.getElementById('startBtn');
 const againBtn = document.getElementById('againBtn');
 const backBtn = document.getElementById('backBtn');
-const startHint = document.getElementById('startHint');
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
 const ROUND_SECONDS = 60;
 
-let W = 0, H = 0, DPR = 1, U = 1;
+let W = 0, H = 0, DPR = 1, U = 1, bgGrad = null;
 function resize(){
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(1.6, window.devicePixelRatio || 1);
   W = Math.max(1, Math.floor(innerWidth * DPR));
   H = Math.max(1, Math.floor(innerHeight * DPR));
   canvas.width = W; canvas.height = H;
   canvas.style.width = innerWidth + 'px';
   canvas.style.height = innerHeight + 'px';
   U = Math.min(W, H) / 700;
+  bgGrad = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+  bgGrad.addColorStop(0, 'rgba(30,52,96,0.35)');
+  bgGrad.addColorStop(1, 'rgba(3,6,14,0.9)');
 }
 addEventListener('resize', resize, { passive: true });
 resize();
@@ -161,7 +162,8 @@ const S = {
   pointer: { x: 0, y: 0, active: false },
   cameraReady: false,
   trackerReady: false,
-  lastTick: -1
+  lastTick: -1,
+  noHandFor: 0
 };
 
 try { S.best = Number(localStorage.getItem('handplay.best') || 0) || 0; } catch (e) {}
@@ -184,6 +186,42 @@ function beep(freq, dur, type = 'triangle', vol = 0.10){
   o.start(); o.stop(ac.currentTime + dur + 0.03);
 }
 
+/* ---------- cached sprites (no per-frame gradients) ---------- */
+const bubbleSprites = new Map();
+function bubbleSprite(hue){
+  const key = Math.round(hue / 15) * 15;
+  let cv = bubbleSprites.get(key);
+  if (cv) return cv;
+  const N = 128;
+  cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(N * 0.36, N * 0.30, N * 0.04, N / 2, N / 2, N / 2);
+  grd.addColorStop(0, `hsla(${key}, 96%, 82%, 0.98)`);
+  grd.addColorStop(0.62, `hsla(${key}, 88%, 58%, 0.58)`);
+  grd.addColorStop(1, `hsla(${key}, 88%, 46%, 0.05)`);
+  g.beginPath(); g.arc(N / 2, N / 2, N / 2 - 1, 0, Math.PI * 2); g.fillStyle = grd; g.fill();
+  g.lineWidth = 3; g.strokeStyle = `hsla(${key}, 100%, 84%, 0.85)`;
+  g.beginPath(); g.arc(N / 2, N / 2, N / 2 - 2, 0, Math.PI * 2); g.stroke();
+  bubbleSprites.set(key, cv);
+  return cv;
+}
+
+let glowSprite = null;
+function getGlow(){
+  if (glowSprite) return glowSprite;
+  const N = 128;
+  glowSprite = document.createElement('canvas');
+  glowSprite.width = glowSprite.height = N;
+  const g = glowSprite.getContext('2d');
+  const grd = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+  grd.addColorStop(0, 'rgba(160,246,255,0.90)');
+  grd.addColorStop(0.35, 'rgba(94,231,255,0.38)');
+  grd.addColorStop(1, 'rgba(94,231,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, N, N);
+  return glowSprite;
+}
+
 /* ---------- camera ---------- */
 async function startCamera(){
   if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
@@ -191,7 +229,7 @@ async function startCamera(){
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+      video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false
     });
   } catch (e) {
     stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
@@ -209,7 +247,9 @@ async function startCamera(){
 
 /* ---------- hand tracking ---------- */
 let landmarker = null, lastVideoTime = -1, lastDetectAt = 0;
-const SMOOTH = 0.45;
+const SMOOTH = 0.62;        // higher = follows the hand more closely
+const LEAD = 0.045;         // seconds of motion to extrapolate ahead
+const GRACE_MS = 450;       // keep a hand alive this long after it is lost
 
 async function initTracker(){
   const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
@@ -221,9 +261,9 @@ async function initTracker(){
     },
     runningMode: 'VIDEO',
     numHands: 2,
-    minHandDetectionConfidence: 0.5,
-    minHandPresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5
+    minHandDetectionConfidence: 0.4,
+    minHandPresenceConfidence: 0.4,
+    minTrackingConfidence: 0.4
   };
   try {
     landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
@@ -236,7 +276,7 @@ async function initTracker(){
 }
 
 function mapPoint(nx, ny){
-  const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
   const scale = Math.max(W / vw, H / vh);
   const dw = vw * scale, dh = vh * scale;
   const ox = (W - dw) / 2, oy = (H - dh) / 2;
@@ -246,22 +286,40 @@ function mapPoint(nx, ny){
 function detectHands(now){
   if (!landmarker || !video.videoWidth) return;
   if (video.currentTime === lastVideoTime) return;
-  if (now - lastDetectAt < 30) return;
+  if (now - lastDetectAt < 28) return;
   lastDetectAt = now; lastVideoTime = video.currentTime;
   let res = null;
   try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
   const found = (res && res.landmarks) ? res.landmarks : [];
+
+  const used = new Set();
   const next = [];
   for (let i = 0; i < found.length; i++){
-    const lm = found[i];
-    const tip = lm[8];
+    const tip = found[i][8];
     const p = mapPoint(tip.x, tip.y);
-    const prev = S.hands[i];
-    const x = prev ? prev.x + (p.x - prev.x) * SMOOTH : p.x;
-    const y = prev ? prev.y + (p.y - prev.y) * SMOOTH : p.y;
-    const palm = lm[9];
-    const spread = Math.hypot(tip.x - palm.x, tip.y - palm.y);
-    next.push({ x, y, spread, seen: now });
+    // match to the closest previous hand so a hand keeps its identity
+    let bestI = -1, bestD = Infinity;
+    for (let j = 0; j < S.hands.length; j++){
+      if (used.has(j)) continue;
+      const d = Math.hypot(S.hands[j].x - p.x, S.hands[j].y - p.y);
+      if (d < bestD) { bestD = d; bestI = j; }
+    }
+    let x = p.x, y = p.y, vx = 0, vy = 0;
+    if (bestI >= 0 && bestD < W * 0.45){
+      used.add(bestI);
+      const prev = S.hands[bestI];
+      x = prev.x + (p.x - prev.x) * SMOOTH;
+      y = prev.y + (p.y - prev.y) * SMOOTH;
+      vx = prev.vx * 0.55 + (x - prev.x) * 0.45;
+      vy = prev.vy * 0.55 + (y - prev.y) * 0.45;
+    }
+    next.push({ x, y, vx, vy, seen: now, stale: false });
+  }
+  // keep recently lost hands so the marker does not blink out
+  for (let j = 0; j < S.hands.length; j++){
+    if (used.has(j)) continue;
+    const prev = S.hands[j];
+    if (now - prev.seen < GRACE_MS) next.push({ ...prev, stale: true });
   }
   S.hands = next;
 }
@@ -301,15 +359,16 @@ function popBubble(index){
   S.comboTimer = 1.5;
   S.shake = Math.min(16, 5 + S.combo * 1.6) * U;
   S.flash = Math.min(0.16, 0.05 + S.combo * 0.012);
+  scoreEl.textContent = S.score;
 
-  const count = 14 + Math.floor(S.combo * 2);
+  const count = 12 + Math.floor(S.combo * 2);
   for (let k = 0; k < count; k++){
     const a = Math.random() * Math.PI * 2;
     const sp = (90 + Math.random() * 300) * U;
     S.particles.push({
       x: b.x, y: b.y,
       vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40 * U,
-      life: 0.5 + Math.random() * 0.5, max: 1,
+      life: 0.5 + Math.random() * 0.5,
       hue: (b.hue + Math.random() * 60 - 30 + 360) % 360,
       size: (2 + Math.random() * 4) * U
     });
@@ -320,7 +379,6 @@ function popBubble(index){
   beep(300 + S.combo * 55, 0.09, 'triangle', 0.11);
   beep(600 + S.combo * 80, 0.06, 'sine', 0.05);
   if (navigator.vibrate) { try { navigator.vibrate(22); } catch (e) {} }
-  scoreEl.textContent = S.score;
 }
 
 /* ---------- game flow ---------- */
@@ -328,12 +386,13 @@ function resetRound(){
   S.score = 0; S.combo = 1; S.bestCombo = 1; S.comboTimer = 0;
   S.timeLeft = ROUND_SECONDS; S.t = 0; S.spawnAcc = 0;
   S.bubbles = []; S.particles = []; S.rings = []; S.popups = [];
-  S.shake = 0; S.flash = 0; S.lastTick = -1;
+  S.shake = 0; S.flash = 0; S.lastTick = -1; S.noHandFor = 0;
   scoreEl.textContent = '0';
   for (let i = 0; i < 6; i++) spawnBubble();
 }
 
-function setPill(text){ pillEl.textContent = text; }
+let pillText = '';
+function setPill(text){ if (text !== pillText){ pillText = text; pillEl.textContent = text; } }
 
 async function begin(){
   startScreen.classList.add('hidden');
@@ -401,14 +460,25 @@ canvas.addEventListener('pointermove', (ev) => {
 canvas.addEventListener('pointerdown', (ev) => {
   const p = toCanvas(ev);
   S.pointer.x = p.x; S.pointer.y = p.y; S.pointer.active = true;
-  if (S.phase === 'idle') return;
 }, { passive: true });
 canvas.addEventListener('pointerleave', () => { S.pointer.active = false; }, { passive: true });
+
+function handPoint(h, now){
+  const age = Math.min(0.09, (now - h.seen) / 1000);
+  const lead = LEAD + age;
+  return {
+    x: h.x + Math.max(-40 * U, Math.min(40 * U, h.vx * lead * 60)),
+    y: h.y + Math.max(-40 * U, Math.min(40 * U, h.vy * lead * 60)),
+    stale: h.stale
+  };
+}
 
 function touchPoints(now){
   const pts = [];
   if (S.mode === 'hands' && S.hands.length){
-    for (const h of S.hands) if (now - h.seen < 600) pts.push(h);
+    for (const h of S.hands){
+      if (now - h.seen < GRACE_MS + 100) pts.push(handPoint(h, now));
+    }
   } else if (S.mode === 'pointer' && S.pointer.active){
     pts.push(S.pointer);
   } else if (S.mode === 'demo'){
@@ -427,19 +497,17 @@ function drawBackground(){
   ctx.fillRect(0, 0, W, H);
   if (S.cameraReady && video.videoWidth){
     ctx.save();
-    ctx.globalAlpha = 0.26;
+    ctx.globalAlpha = 0.24;
     const scale = Math.max(W / video.videoWidth, H / video.videoHeight);
     const dw = video.videoWidth * scale, dh = video.videoHeight * scale;
     ctx.translate(W / 2, H / 2);
     ctx.scale(-1, 1);
     ctx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
+  } else if (bgGrad){
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
   }
-  const g = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
-  g.addColorStop(0, 'rgba(30,52,96,0.35)');
-  g.addColorStop(1, 'rgba(3,6,14,0.9)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
 }
 
 function drawBubbles(dt){
@@ -454,24 +522,11 @@ function drawBubbles(dt){
     if (b.y < topLimit) { b.y = topLimit; b.vy = Math.abs(b.vy); }
     if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy); }
 
-    const grd = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.1, b.x, b.y, b.r);
-    grd.addColorStop(0, `hsla(${b.hue}, 95%, 78%, 0.95)`);
-    grd.addColorStop(0.65, `hsla(${b.hue}, 88%, 58%, 0.55)`);
-    grd.addColorStop(1, `hsla(${b.hue}, 88%, 46%, 0.10)`);
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fillStyle = grd;
-    ctx.fill();
-    ctx.lineWidth = 2 * U;
-    ctx.strokeStyle = `hsla(${b.hue}, 100%, 82%, 0.75)`;
-    ctx.stroke();
-
+    ctx.drawImage(bubbleSprite(b.hue), b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
     ctx.font = `${Math.round(b.r * 1.05)}px system-ui, "Noto Color Emoji", "Apple Color Emoji", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 0.95;
     ctx.fillText(b.emoji, b.x, b.y + b.r * 0.04);
-    ctx.globalAlpha = 1;
   }
 }
 
@@ -519,25 +574,24 @@ function drawEffects(dt){
 }
 
 function drawCursors(points){
+  const glow = getGlow();
   for (const p of points){
-    const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 46 * U);
-    grd.addColorStop(0, 'rgba(150,245,255,0.85)');
-    grd.addColorStop(0.4, 'rgba(94,231,255,0.35)');
-    grd.addColorStop(1, 'rgba(94,231,255,0)');
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 46 * U, 0, Math.PI * 2);
-    ctx.fillStyle = grd;
-    ctx.fill();
+    const alpha = p.stale ? 0.45 : 1;
+    ctx.globalAlpha = alpha;
+    const R = 46 * U;
+    ctx.drawImage(glow, p.x - R, p.y - R, R * 2, R * 2);
     ctx.beginPath();
     ctx.arc(p.x, p.y, 11 * U, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(230,252,255,0.95)';
     ctx.lineWidth = 2.5 * U;
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 }
 
 /* ---------- loop ---------- */
 let prev = performance.now();
+let lastComboShown = -1, lastBarFrac = -1;
 function frame(now){
   const dtRaw = (now - prev) / 1000;
   const dt = Math.min(0.05, Math.max(0.001, dtRaw));
@@ -549,11 +603,18 @@ function frame(now){
     S.timeLeft -= dt;
 
     if (S.comboTimer > 0){ S.comboTimer -= dt; if (S.comboTimer <= 0) S.combo = 1; }
-    comboEl.textContent = S.combo > 1 ? 'x' + S.combo + ' كومبو' : '';
-    comboEl.classList.toggle('on', S.combo > 1);
+    if (S.combo !== lastComboShown){
+      lastComboShown = S.combo;
+      comboEl.textContent = S.combo > 1 ? 'x' + S.combo + ' كومبو' : '';
+      comboEl.classList.toggle('on', S.combo > 1);
+    }
     const frac = Math.max(0, S.timeLeft / ROUND_SECONDS);
-    barFill.style.transform = `scaleX(${frac})`;
-    barEl.classList.toggle('low', S.timeLeft <= 10);
+    if (Math.abs(frac - lastBarFrac) > 0.004){
+      lastBarFrac = frac;
+      barFill.style.transform = `scaleX(${frac})`;
+    }
+    const lowNow = S.timeLeft <= 10;
+    if (barEl.classList.contains('low') !== lowNow) barEl.classList.toggle('low', lowNow);
 
     const secs = Math.ceil(S.timeLeft);
     if (secs <= 5 && secs > 0 && secs !== S.lastTick){ S.lastTick = secs; beep(880, 0.05, 'square', 0.05); }
@@ -564,7 +625,6 @@ function frame(now){
 
     if (S.mode === 'hands' && S.trackerReady){
       if (S.hands.length === 0){
-        if (S.noHandFor === undefined) S.noHandFor = S.t;
         if (S.t - S.noHandFor > 2.5) setPill('قرب إيدك من الكاميرا وخليها في الكادر');
       } else {
         S.noHandFor = S.t;
@@ -577,7 +637,7 @@ function frame(now){
       for (let i = S.bubbles.length - 1; i >= 0; i--){
         const b = S.bubbles[i];
         const dx = p.x - b.x, dy = p.y - b.y;
-        const hit = b.r * 0.95;
+        const hit = b.r * 0.98;
         if (dx * dx + dy * dy < hit * hit) popBubble(i);
       }
     }
