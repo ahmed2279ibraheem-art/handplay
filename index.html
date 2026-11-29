@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#070b16" />
+<title>لمس الهوا — لعبة بالإيد قدام الكاميرا</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='%235ee7ff'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#070b16; --fg:#eaf2ff; --dim:#93a4c4; --accent:#5ee7ff; --accent2:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  #c{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+  #v{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;top:0;left:0}
+
+  .hud{position:fixed;top:0;left:0;right:0;direction:ltr;display:flex;align-items:flex-start;
+    justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 0;
+    pointer-events:none;font-variant-numeric:tabular-nums;z-index:5}
+  .hud .score{font-size:clamp(22px,4.6vw,34px);font-weight:800;letter-spacing:.5px;text-shadow:0 2px 16px rgba(0,0,0,.85)}
+  .hud .score small{display:block;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+  .hud .right{text-align:right}
+  .hud .best{font-size:12px;color:var(--dim);font-weight:600;text-shadow:0 2px 10px #000}
+  .combo{position:fixed;top:calc(78px + env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:5;
+    font-size:clamp(16px,3.4vw,24px);font-weight:900;color:var(--accent);opacity:0;transform:scale(.9);
+    transition:opacity .16s,transform .16s;pointer-events:none;text-shadow:0 0 22px rgba(94,231,255,.55)}
+  .combo.on{opacity:1;transform:scale(1)}
+
+  .bar{position:fixed;left:16px;right:16px;top:calc(56px + env(safe-area-inset-top));height:5px;
+    border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden;z-index:5;direction:ltr}
+  .bar > i{display:block;height:100%;width:100%;border-radius:99px;
+    background:linear-gradient(90deg,#5ee7ff,#a78bfa);transform-origin:left center}
+  .bar.low > i{background:linear-gradient(90deg,#ff8a5c,#ffd166)}
+
+  .pill{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:0;right:0;margin:auto;width:max-content;
+    max-width:92vw;padding:7px 14px;border-radius:99px;background:rgba(10,16,30,.62);border:1px solid rgba(255,255,255,.12);
+    color:var(--dim);font-size:12px;z-index:5;pointer-events:none;backdrop-filter:blur(8px)}
+
+  .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:22px;background:radial-gradient(120% 90% at 50% 0%,rgba(94,231,255,.10),transparent 60%),rgba(5,8,16,.82);
+    backdrop-filter:blur(10px);overflow:auto}
+  .screen.hidden{display:none}
+  .card{width:min(560px,100%);background:linear-gradient(180deg,rgba(20,28,48,.96),rgba(12,18,32,.96));
+    border:1px solid rgba(255,255,255,.10);border-radius:22px;padding:26px 24px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:right}
+  .kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:800;margin-bottom:10px}
+  h1{margin:0 0 6px;font-size:clamp(30px,7.6vw,44px);line-height:1.1;letter-spacing:-.5px}
+  .en{font-size:12px;color:var(--dim);letter-spacing:.16em;margin-bottom:16px;direction:ltr;text-align:right}
+  .lead{margin:0 0 16px;font-size:15px;line-height:1.7;color:#c9d6ee}
+  ul{margin:0 0 20px;padding:0 18px 0 0;color:var(--dim);font-size:13.5px;line-height:1.9}
+  ul li::marker{color:var(--accent)}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px 18px;font-size:17px;font-weight:800;
+    color:#04121a;background:linear-gradient(135deg,#7ff0ff,#5ee7ff 45%,#a78bfa);
+    box-shadow:0 12px 34px rgba(94,231,255,.28);cursor:pointer;font-family:inherit}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(255,255,255,.18);box-shadow:none;margin-top:10px}
+  .hint{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;min-height:18px}
+  .hint.warn{color:#ffc37a}
+  .big{font-size:clamp(46px,12vw,64px);font-weight:900;line-height:1;margin:4px 0 2px;color:#fff;
+    text-shadow:0 0 40px rgba(94,231,255,.35)}
+  .statline{display:flex;gap:18px;justify-content:flex-start;color:var(--dim);font-size:13px;margin-bottom:18px}
+  .statline b{color:var(--fg)}
+  @media (max-width:420px){ .card{padding:22px 18px} ul{font-size:12.5px} }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted autoplay></video>
+
+<div class="hud">
+  <div class="score"><span id="score">0</span><small>نقاط</small></div>
+  <div class="right"><div class="best" id="best">أفضل: 0</div></div>
+</div>
+<div class="bar" id="bar"><i id="barFill"></i></div>
+<div class="combo" id="comboEl"></div>
+<div class="pill" id="pill">جاهز</div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <div class="kicker">نموذج أولي · لعبة تفاعلية</div>
+    <h1>لمس الهوا</h1>
+    <div class="en">TOUCH THE AIR</div>
+    <p class="lead">فقاعات طايرة على الشاشة. حرّك إيدك في الهوا قدام الكاميرا، ولمّس الفقاعة بإيدك — تنفجر وتطلع ألوان.</p>
+    <ul>
+      <li>خلي إيدك في كادر الكاميرا، على بعد متر تقريبًا.</li>
+      <li>الشاشة مقلوبة زي المراية: إيدك اليمين تظهر على اليمين.</li>
+      <li>اللعبة ٦٠ ثانية. كل فقاعة أسرع من اللي قبلها = نقاط أكتر.</li>
+      <li>مفيش كاميرا؟ تلعب بالماوس أو بالصباع على الشاشة.</li>
+    </ul>
+    <button class="btn" id="startBtn" type="button">ابدأ</button>
+    <div class="hint" id="startHint">لازم توافق على إذن الكاميرا. الصورة بتتعالج على جهازك ومش بتتسجل ولا بتتبعت.</div>
+  </div>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <div class="card">
+    <div class="kicker">خلص الوقت</div>
+    <h1 id="endTitle">شكلها كده</h1>
+    <div class="big" id="endScore">0</div>
+    <div class="statline"><span>أفضل نتيجة: <b id="endBest">0</b></span><span>أطول كومبو: <b id="endCombo">x1</b></span></div>
+    <button class="btn" id="againBtn" type="button">العب تاني</button>
+    <button class="btn ghost" id="backBtn" type="button">الشاشة الأولى</button>
+  </div>
+</div>
+
+<script type="module">
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false });
+const video = document.getElementById('v');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const comboEl = document.getElementById('comboEl');
+const barEl = document.getElementById('bar');
+const barFill = document.getElementById('barFill');
+const pillEl = document.getElementById('pill');
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+const startBtn = document.getElementById('startBtn');
+const againBtn = document.getElementById('againBtn');
+const backBtn = document.getElementById('backBtn');
+const startHint = document.getElementById('startHint');
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.has('demo');
+const ROUND_SECONDS = 60;
+
+let W = 0, H = 0, DPR = 1, U = 1;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(1, Math.floor(innerWidth * DPR));
+  H = Math.max(1, Math.floor(innerHeight * DPR));
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  U = Math.min(W, H) / 700;
+}
+addEventListener('resize', resize, { passive: true });
+resize();
+
+const S = {
+  phase: 'idle',
+  mode: 'pointer',
+  score: 0,
+  combo: 1,
+  bestCombo: 1,
+  comboTimer: 0,
+  timeLeft: ROUND_SECONDS,
+  best: 0,
+  t: 0,
+  shake: 0,
+  flash: 0,
+  spawnAcc: 0,
+  bubbles: [],
+  particles: [],
+  rings: [],
+  popups: [],
+  hands: [],
+  pointer: { x: 0, y: 0, active: false },
+  cameraReady: false,
+  trackerReady: false,
+  lastTick: -1
+};
+
+try { S.best = Number(localStorage.getItem('handplay.best') || 0) || 0; } catch (e) {}
+bestEl.textContent = 'أفضل: ' + S.best;
+
+/* ---------- audio ---------- */
+let AC = null;
+function audioCtx(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function beep(freq, dur, type = 'triangle', vol = 0.10){
+  const ac = audioCtx(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur + 0.03);
+}
+
+/* ---------- camera ---------- */
+async function startCamera(){
+  if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-camera-api');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+    });
+  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+  video.srcObject = stream;
+  await new Promise((res) => {
+    if (video.readyState >= 2) return res();
+    video.onloadeddata = () => res();
+    setTimeout(res, 4000);
+  });
+  try { await video.play(); } catch (e) {}
+  S.cameraReady = video.videoWidth > 0;
+  return S.cameraReady;
+}
+
+/* ---------- hand tracking ---------- */
+let landmarker = null, lastVideoTime = -1, lastDetectAt = 0;
+const SMOOTH = 0.45;
+
+async function initTracker(){
+  const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = {
+    baseOptions: {
+      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+      delegate: 'GPU'
+    },
+    runningMode: 'VIDEO',
+    numHands: 2,
+    minHandDetectionConfidence: 0.5,
+    minHandPresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  };
+  try {
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  } catch (e) {
+    opts.baseOptions.delegate = 'CPU';
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  }
+  S.trackerReady = !!landmarker;
+  return S.trackerReady;
+}
+
+function mapPoint(nx, ny){
+  const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const scale = Math.max(W / vw, H / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (W - dw) / 2, oy = (H - dh) / 2;
+  return { x: ox + (1 - nx) * dw, y: oy + ny * dh };
+}
+
+function detectHands(now){
+  if (!landmarker || !video.videoWidth) return;
+  if (video.currentTime === lastVideoTime) return;
+  if (now - lastDetectAt < 30) return;
+  lastDetectAt = now; lastVideoTime = video.currentTime;
+  let res = null;
+  try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  const found = (res && res.landmarks) ? res.landmarks : [];
+  const next = [];
+  for (let i = 0; i < found.length; i++){
+    const lm = found[i];
+    const tip = lm[8];
+    const p = mapPoint(tip.x, tip.y);
+    const prev = S.hands[i];
+    const x = prev ? prev.x + (p.x - prev.x) * SMOOTH : p.x;
+    const y = prev ? prev.y + (p.y - prev.y) * SMOOTH : p.y;
+    const palm = lm[9];
+    const spread = Math.hypot(tip.x - palm.x, tip.y - palm.y);
+    next.push({ x, y, spread, seen: now });
+  }
+  S.hands = next;
+}
+
+/* ---------- bubbles ---------- */
+const EMOJI = ['🍎','🍊','🍋','🍇','🍉','🍓','🥝','🍑','⭐','🫧','🎈','🟣'];
+function hudZone(){ return Math.max(104 * U, H * 0.105); }
+function spawnBubble(){
+  const r = (48 + Math.random() * 40) * U;
+  const edge = Math.random() * Math.PI * 2;
+  const speed = (28 + Math.random() * 46) * U * (1 + S.t / 70);
+  const top = hudZone() + r;
+  const b = {
+    x: r + Math.random() * Math.max(1, W - 2 * r),
+    y: top + Math.random() * Math.max(1, H - top - r),
+    r,
+    vx: Math.cos(edge) * speed,
+    vy: Math.sin(edge) * speed - 20 * U,
+    hue: Math.floor(Math.random() * 360),
+    emoji: EMOJI[Math.floor(Math.random() * EMOJI.length)],
+    wob: Math.random() * Math.PI * 2,
+    wobSpeed: 1.2 + Math.random() * 1.4,
+    born: S.t
+  };
+  S.bubbles.push(b);
+  if (S.bubbles.length > 18) S.bubbles.shift();
+}
+
+function popBubble(index){
+  const b = S.bubbles[index];
+  if (!b) return;
+  S.bubbles.splice(index, 1);
+  const pts = 10 * S.combo;
+  S.score += pts;
+  S.bestCombo = Math.max(S.bestCombo, S.combo);
+  S.combo = Math.min(9, S.combo + 1);
+  S.comboTimer = 1.5;
+  S.shake = Math.min(16, 5 + S.combo * 1.6) * U;
+  S.flash = Math.min(0.16, 0.05 + S.combo * 0.012);
+
+  const count = 14 + Math.floor(S.combo * 2);
+  for (let k = 0; k < count; k++){
+    const a = Math.random() * Math.PI * 2;
+    const sp = (90 + Math.random() * 300) * U;
+    S.particles.push({
+      x: b.x, y: b.y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40 * U,
+      life: 0.5 + Math.random() * 0.5, max: 1,
+      hue: (b.hue + Math.random() * 60 - 30 + 360) % 360,
+      size: (2 + Math.random() * 4) * U
+    });
+  }
+  S.rings.push({ x: b.x, y: b.y, r: b.r * 0.55, max: b.r * 3.0, life: 0.5, maxLife: 0.5, hue: b.hue });
+  S.popups.push({ x: b.x, y: b.y - b.r * 0.4, text: '+' + pts, life: 0.9, maxLife: 0.9, hue: b.hue });
+
+  beep(300 + S.combo * 55, 0.09, 'triangle', 0.11);
+  beep(600 + S.combo * 80, 0.06, 'sine', 0.05);
+  if (navigator.vibrate) { try { navigator.vibrate(22); } catch (e) {} }
+  scoreEl.textContent = S.score;
+}
+
+/* ---------- game flow ---------- */
+function resetRound(){
+  S.score = 0; S.combo = 1; S.bestCombo = 1; S.comboTimer = 0;
+  S.timeLeft = ROUND_SECONDS; S.t = 0; S.spawnAcc = 0;
+  S.bubbles = []; S.particles = []; S.rings = []; S.popups = [];
+  S.shake = 0; S.flash = 0; S.lastTick = -1;
+  scoreEl.textContent = '0';
+  for (let i = 0; i < 6; i++) spawnBubble();
+}
+
+function setPill(text){ pillEl.textContent = text; }
+
+async function begin(){
+  startScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  audioCtx();
+  resetRound();
+  S.phase = 'playing';
+  setPill('بجهز الكاميرا…');
+
+  if (DEMO){
+    S.mode = 'demo';
+    setPill('وضع تجربة تلقائي');
+    return;
+  }
+
+  try {
+    const cam = await startCamera();
+    if (!cam) throw new Error('no-frames');
+    S.mode = 'hands';
+    setPill('بجهز متابعة اليد…');
+    const ok = await initTracker();
+    if (!ok) throw new Error('tracker');
+    setPill('حرّك إيدك قدام الكاميرا');
+  } catch (e) {
+    S.mode = 'pointer';
+    setPill('مفيش كاميرا — العب بالماوس أو بالصباع');
+  }
+}
+
+function endRound(){
+  S.phase = 'over';
+  S.hands = [];
+  if (S.score > S.best){
+    S.best = S.score;
+    try { localStorage.setItem('handplay.best', String(S.best)); } catch (e) {}
+  }
+  bestEl.textContent = 'أفضل: ' + S.best;
+  document.getElementById('endScore').textContent = S.score;
+  document.getElementById('endBest').textContent = S.best;
+  document.getElementById('endCombo').textContent = 'x' + S.bestCombo;
+  document.getElementById('endTitle').textContent =
+    S.score >= 600 ? 'إيدك سريعة' : S.score >= 300 ? 'تمام كده' : 'محاولة حلوة';
+  endScreen.classList.remove('hidden');
+  beep(220, 0.25, 'sine', 0.08);
+  setPill('خلصت');
+}
+
+startBtn.addEventListener('click', begin);
+againBtn.addEventListener('click', begin);
+backBtn.addEventListener('click', () => {
+  endScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  S.phase = 'idle';
+});
+
+/* ---------- input ---------- */
+function toCanvas(ev){
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * DPR, y: (ev.clientY - r.top) * DPR };
+}
+canvas.addEventListener('pointermove', (ev) => {
+  const p = toCanvas(ev);
+  S.pointer.x = p.x; S.pointer.y = p.y; S.pointer.active = true;
+}, { passive: true });
+canvas.addEventListener('pointerdown', (ev) => {
+  const p = toCanvas(ev);
+  S.pointer.x = p.x; S.pointer.y = p.y; S.pointer.active = true;
+  if (S.phase === 'idle') return;
+}, { passive: true });
+canvas.addEventListener('pointerleave', () => { S.pointer.active = false; }, { passive: true });
+
+function touchPoints(now){
+  const pts = [];
+  if (S.mode === 'hands' && S.hands.length){
+    for (const h of S.hands) if (now - h.seen < 600) pts.push(h);
+  } else if (S.mode === 'pointer' && S.pointer.active){
+    pts.push(S.pointer);
+  } else if (S.mode === 'demo'){
+    const t = now / 1000;
+    pts.push({
+      x: W * (0.5 + 0.32 * Math.cos(t * 0.9)),
+      y: H * (0.5 + 0.30 * Math.sin(t * 1.37))
+    });
+  }
+  return pts;
+}
+
+/* ---------- draw ---------- */
+function drawBackground(){
+  ctx.fillStyle = '#070b16';
+  ctx.fillRect(0, 0, W, H);
+  if (S.cameraReady && video.videoWidth){
+    ctx.save();
+    ctx.globalAlpha = 0.26;
+    const scale = Math.max(W / video.videoWidth, H / video.videoHeight);
+    const dw = video.videoWidth * scale, dh = video.videoHeight * scale;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+  }
+  const g = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+  g.addColorStop(0, 'rgba(30,52,96,0.35)');
+  g.addColorStop(1, 'rgba(3,6,14,0.9)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawBubbles(dt){
+  for (let i = S.bubbles.length - 1; i >= 0; i--){
+    const b = S.bubbles[i];
+    b.wob += dt * b.wobSpeed;
+    b.x += (b.vx + Math.cos(b.wob) * 22 * U) * dt;
+    b.y += (b.vy + Math.sin(b.wob * 0.9) * 22 * U) * dt;
+    if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+    if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+    const topLimit = hudZone() + b.r;
+    if (b.y < topLimit) { b.y = topLimit; b.vy = Math.abs(b.vy); }
+    if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy); }
+
+    const grd = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.1, b.x, b.y, b.r);
+    grd.addColorStop(0, `hsla(${b.hue}, 95%, 78%, 0.95)`);
+    grd.addColorStop(0.65, `hsla(${b.hue}, 88%, 58%, 0.55)`);
+    grd.addColorStop(1, `hsla(${b.hue}, 88%, 46%, 0.10)`);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+    ctx.lineWidth = 2 * U;
+    ctx.strokeStyle = `hsla(${b.hue}, 100%, 82%, 0.75)`;
+    ctx.stroke();
+
+    ctx.font = `${Math.round(b.r * 1.05)}px system-ui, "Noto Color Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.globalAlpha = 0.95;
+    ctx.fillText(b.emoji, b.x, b.y + b.r * 0.04);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawEffects(dt){
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = S.particles.length - 1; i >= 0; i--){
+    const p = S.particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { S.particles.splice(i, 1); continue; }
+    p.vy += 520 * U * dt;
+    p.vx *= (1 - 1.6 * dt);
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const a = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.5 + a), 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue}, 100%, 68%, ${a})`;
+    ctx.fill();
+  }
+  for (let i = S.rings.length - 1; i >= 0; i--){
+    const r = S.rings[i];
+    r.life -= dt;
+    if (r.life <= 0) { S.rings.splice(i, 1); continue; }
+    const k = 1 - r.life / r.maxLife;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r + (r.max - r.r) * k, 0, Math.PI * 2);
+    ctx.lineWidth = 4 * U * (1 - k) + 1;
+    ctx.strokeStyle = `hsla(${r.hue}, 100%, 75%, ${0.75 * (1 - k)})`;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  for (let i = S.popups.length - 1; i >= 0; i--){
+    const p = S.popups[i];
+    p.life -= dt;
+    if (p.life <= 0) { S.popups.splice(i, 1); continue; }
+    const k = 1 - p.life / p.maxLife;
+    ctx.globalAlpha = Math.max(0, 1 - k * 1.1);
+    ctx.font = `800 ${Math.round(28 * U)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `hsl(${p.hue}, 100%, 80%)`;
+    ctx.fillText(p.text, p.x, p.y - k * 60 * U);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawCursors(points){
+  for (const p of points){
+    const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 46 * U);
+    grd.addColorStop(0, 'rgba(150,245,255,0.85)');
+    grd.addColorStop(0.4, 'rgba(94,231,255,0.35)');
+    grd.addColorStop(1, 'rgba(94,231,255,0)');
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 46 * U, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 11 * U, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(230,252,255,0.95)';
+    ctx.lineWidth = 2.5 * U;
+    ctx.stroke();
+  }
+}
+
+/* ---------- loop ---------- */
+let prev = performance.now();
+function frame(now){
+  const dtRaw = (now - prev) / 1000;
+  const dt = Math.min(0.05, Math.max(0.001, dtRaw));
+  prev = now;
+
+  if (S.phase === 'playing'){
+    detectHands(now);
+    S.t += dt;
+    S.timeLeft -= dt;
+
+    if (S.comboTimer > 0){ S.comboTimer -= dt; if (S.comboTimer <= 0) S.combo = 1; }
+    comboEl.textContent = S.combo > 1 ? 'x' + S.combo + ' كومبو' : '';
+    comboEl.classList.toggle('on', S.combo > 1);
+    const frac = Math.max(0, S.timeLeft / ROUND_SECONDS);
+    barFill.style.transform = `scaleX(${frac})`;
+    barEl.classList.toggle('low', S.timeLeft <= 10);
+
+    const secs = Math.ceil(S.timeLeft);
+    if (secs <= 5 && secs > 0 && secs !== S.lastTick){ S.lastTick = secs; beep(880, 0.05, 'square', 0.05); }
+
+    S.spawnAcc += dt;
+    const target = 6 + Math.min(10, Math.floor(S.t / 6));
+    if (S.bubbles.length < target && S.spawnAcc > 0.42){ S.spawnAcc = 0; spawnBubble(); }
+
+    if (S.mode === 'hands' && S.trackerReady){
+      if (S.hands.length === 0){
+        if (S.noHandFor === undefined) S.noHandFor = S.t;
+        if (S.t - S.noHandFor > 2.5) setPill('قرب إيدك من الكاميرا وخليها في الكادر');
+      } else {
+        S.noHandFor = S.t;
+        setPill('تمام — لمس الفقاعة بإيدك');
+      }
+    }
+
+    const pts = touchPoints(now);
+    for (const p of pts){
+      for (let i = S.bubbles.length - 1; i >= 0; i--){
+        const b = S.bubbles[i];
+        const dx = p.x - b.x, dy = p.y - b.y;
+        const hit = b.r * 0.95;
+        if (dx * dx + dy * dy < hit * hit) popBubble(i);
+      }
+    }
+
+    if (S.timeLeft <= 0) endRound();
+
+    drawBackground();
+    ctx.save();
+    if (S.shake > 0.3){
+      ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+      S.shake *= 0.88;
+    }
+    drawBubbles(dt);
+    drawEffects(dt);
+    drawCursors(pts);
+    ctx.restore();
+
+    if (S.flash > 0.002){
+      ctx.fillStyle = `rgba(190,240,255,${S.flash})`;
+      ctx.fillRect(0, 0, W, H);
+      S.flash *= 0.86;
+    }
+  } else {
+    drawBackground();
+    if (S.bubbles.length){
+      drawBubbles(dt);
+      drawEffects(dt);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+setPill(DEMO ? 'وضع تجربة تلقائي' : 'جاهز');
+if (DEMO) begin();
+</script>
+</body>
+</html>
