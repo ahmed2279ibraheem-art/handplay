@@ -182,8 +182,8 @@ function initThree(){
   scene.fog = new THREE.FogExp2(0x0a0d18, 0.023);
 
   camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 260);
-  camera.position.set(0, 1.6, 2.4);
-  camera.lookAt(0, 1.3, -12);
+  camera.position.set(0, 3.5, 9.6);
+  camera.lookAt(0, 1.6, 0.6);
 
   buildLights();
   buildSky();
@@ -217,6 +217,11 @@ function buildLights(){
   staff.target = staffTarget;
   scene.add(staff);
   S.staff = staff;
+
+  const wizLight = new THREE.PointLight(0xffd9a8, 22, 16, 2);
+  wizLight.position.set(0, 2.6, WIZ_Z + 1.6);
+  scene.add(wizLight);
+  S.wizLight = wizLight;
 }
 
 function buildSky(){
@@ -276,7 +281,7 @@ function buildArena(){
   const ringGeo = new THREE.RingGeometry(2.6, 3.0, 64);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x6f8bff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
   const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.03, -1.5);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.03, WIZ_Z);
   scene.add(ring);
   S.magicRing = ring;
 
@@ -340,69 +345,161 @@ function buildShield(){
     new THREE.SphereGeometry(1.35, 20, 14),
     new THREE.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0.16, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  shieldMesh.position.set(0, 1.3, 0.2);
+  shieldMesh.position.set(0, 1.15, WIZ_Z);
   shieldMesh.visible = false;
-  camera.add(shieldMesh);
-  scene.add(camera);
+  scene.add(shieldMesh);
 }
 
-/* ---------- imported rigged monster (CC0, KayKit skeletons) ---------- */
-const V = 'v3';
-const MODEL_PATH = 'addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Minion.glb';
-const MODEL_SOURCES = [
-  'https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0@main/' + MODEL_PATH + '?v=' + V,
-  'https://raw.githack.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/' + MODEL_PATH + '?v=' + V,
-  'https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/' + MODEL_PATH + '?v=' + V,
-  'https://cdn.statically.io/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/' + MODEL_PATH + '?v=' + V
-];
-const GLB = { ready: false, state: 'idle', template: null, clips: {}, error: null, pct: 0, source: '', tries: [] };
-
+/* ---------- imported CC0 assets (KayKit: Adventurers / Skeletons / Dungeon) ---------- */
+const V = 'v4';
+const REPOS = {
+  skel: 'KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0',
+  adv:  'KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0',
+  dun:  'KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0'
+};
+function cdnUrls(repo, path){
+  return [
+    'https://cdn.jsdelivr.net/gh/' + repo + '@main/' + path + '?v=' + V,
+    'https://raw.githack.com/' + repo + '/main/' + path + '?v=' + V,
+    'https://raw.githubusercontent.com/' + repo + '/main/' + path + '?v=' + V
+  ];
+}
+const ASSETS = {
+  mage:   { repo: REPOS.adv,  path: 'addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb', label: 'الساحر' },
+  minion: { repo: REPOS.skel, path: 'addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Minion.glb', label: 'الوحوش' },
+  rogue:  { repo: REPOS.skel, path: 'addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Rogue.glb', label: 'الوحوش' }
+};
+const LOADED = { mage: { ready: false, state: 'idle' }, minion: { ready: false, state: 'idle' }, rogue: { ready: false, state: 'idle' } };
+let gltfLoader = null;
+async function getLoader(){
+  if (!gltfLoader){ const m = await import('three/addons/loaders/GLTFLoader.js'); gltfLoader = new m.GLTFLoader(); }
+  return gltfLoader;
+}
 function setModelStatus(text){
   el.status.textContent = text || '';
   const note = document.getElementById('modelNote');
   if (note && S.phase !== 'playing') note.textContent = text || '';
 }
 
-async function loadMonsterModel(){
-  if (GLB.state === 'loading' || GLB.state === 'ready') return GLB.ready;
-  GLB.state = 'loading';
-  let mod;
-  try { mod = await import('three/addons/loaders/GLTFLoader.js'); }
-  catch (e) { GLB.state = 'failed'; GLB.error = 'loader:' + ((e && e.message) || e); setModelStatus('مش قادرين نحمّل محمّل الموديلات'); return false; }
-  const loader = new mod.GLTFLoader();
-
-  for (let i = 0; i < MODEL_SOURCES.length; i++){
-    const url = MODEL_SOURCES[i];
+async function loadAsset(key){
+  const A = ASSETS[key], L = LOADED[key];
+  if (L.state === 'loading' || L.ready) return L.ready;
+  L.state = 'loading';
+  let loader;
+  try { loader = await getLoader(); }
+  catch (e) { L.state = 'failed'; L.error = 'loader'; return false; }
+  for (const url of cdnUrls(A.repo, A.path)){
     const host = url.split('/')[2];
     try {
-      setModelStatus('بنحمّل الوحوش… 0%');
-      const gltf = await new Promise((resolve, reject) => {
-        loader.load(url, resolve, (ev) => {
-          if (ev && ev.total){
-            GLB.pct = Math.round((ev.loaded / ev.total) * 100);
-            setModelStatus('بنحمّل الوحوش… ' + GLB.pct + '%');
-          } else if (ev && ev.loaded){
-            setModelStatus('بنحمّل الوحوش… ' + Math.round(ev.loaded / 1024) + ' كيلو');
-          }
-        }, reject);
-      });
+      const gltf = await new Promise((res, rej) => loader.load(url, res, (ev) => {
+        if (key === 'mage' || key === 'minion'){
+          const pct = (ev && ev.total) ? Math.round((ev.loaded / ev.total) * 100) : 0;
+          setModelStatus('بنحمّل ' + A.label + '… ' + pct + '%');
+        }
+      }, rej));
       gltf.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-      GLB.template = gltf.scene;
-      GLB.clips = {};
-      gltf.animations.forEach(c => { GLB.clips[c.name] = c; });
-      GLB.ready = true; GLB.state = 'ready'; GLB.source = host;
-      GLB.tries.push(host + ':ok');
-      setModelStatus('الوحوش جاهزة');
-      setTimeout(() => { if (S.phase === 'playing') setModelStatus(''); }, 1600);
+      L.template = gltf.scene;
+      L.clips = {};
+      gltf.animations.forEach(c => { L.clips[c.name] = c; });
+      L.ready = true; L.state = 'ready'; L.source = host;
       return true;
-    } catch (e) {
-      GLB.tries.push(host + ':fail');
-      GLB.error = String((e && e.message) || e);
+    } catch (e) { L.error = String((e && e.message) || e); }
+  }
+  L.state = 'failed';
+  return false;
+}
+
+/* ---------- visible wizard ---------- */
+const WIZ_Z = 1.6;
+let wizard = null;
+
+function buildWizard(){
+  if (wizard){ scene.remove(wizard.root); wizard = null; }
+  const root = new THREE.Group();
+  let rec;
+  if (LOADED.mage.ready){
+    const inst = skeletonClone(LOADED.mage.template);
+    const mats = [];
+    inst.traverse(o => {
+      if (o.isMesh && o.material){
+        const mm = o.material.clone();
+        if (mm.color) mm.color.setHex(S.element === 'ice' ? 0xa9c9ff : 0xffc08a);
+        mm.emissive = new THREE.Color(0x000000);
+        o.material = mm; mats.push(mm);
+      }
+    });
+    inst.scale.setScalar(0.92);
+    root.add(inst);
+    const mixer = new THREE.AnimationMixer(inst);
+    const actions = {};
+    ['Idle', 'Spellcast_Shoot', 'Spellcast_Raise', 'Hit_A'].forEach(n => { if (LOADED.mage.clips[n]) actions[n] = mixer.clipAction(LOADED.mage.clips[n]); });
+    if (actions.Idle) actions.Idle.play();
+    rec = { root, glb: true, mixer, actions, castT: 0, mats };
+  } else {
+    const robeMat = new THREE.MeshStandardMaterial({ color: S.element === 'ice' ? 0x2f5f8f : 0x6b2f1f, roughness: 0.9 });
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 12), robeMat);
+    robe.position.y = 0.75; root.add(robe);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({ color: 0xd8c3a5, roughness: 0.8 }));
+    head.position.y = 1.72; root.add(head);
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 10), new THREE.MeshStandardMaterial({ color: S.element === 'ice' ? 0x1d3d5c : 0x3a1a12 }));
+    hat.position.y = 2.12; root.add(hat);
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.7, 6), new THREE.MeshStandardMaterial({ color: 0x4a3a2a }));
+    staff.position.set(0.42, 1.0, 0.12); staff.rotation.z = -0.12; root.add(staff);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: S.element === 'ice' ? 0x9fd8ff : 0xff7a2a }));
+    orb.position.set(0.5, 1.86, 0.12); root.add(orb);
+    rec = { root, glb: false, mats: [] };
+  }
+  root.position.set(0, 0, WIZ_Z);
+  root.rotation.y = Math.PI;
+  scene.add(root);
+  wizard = rec;
+  return rec;
+}
+
+function wizardCast(){
+  if (!wizard) return;
+  if (wizard.glb){
+    const a = wizard.actions['Spellcast_Shoot'] || wizard.actions['Spellcast_Raise'];
+    if (a){
+      a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play();
+      wizard.castT = 0.62;
+    }
+  } else {
+    wizard.castT = 0.35;
+  }
+}
+
+function wizardOrigin(){
+  return new THREE.Vector3(0.32, 1.5, WIZ_Z - 0.55);
+}
+
+/* ---------- arena props (CC0 dungeon kit) ---------- */
+const PROP_LIST = [
+  ['wall.gltf.glb', 10, 17], ['pillar.gltf.glb', 6, 11], ['torch_lit.gltf.glb', 4, 11],
+  ['banner_blue.gltf.glb', 2, 16.4], ['crates_stacked.gltf.glb', 2, 8], ['barrel_large.gltf.glb', 3, 7.5], ['rubble_large.gltf.glb', 4, 9]
+];
+async function loadProps(){
+  let loader;
+  try { loader = await getLoader(); } catch (e) { return; }
+  const base = 'addons/kaykit_dungeon_remastered/Assets/gltf/';
+  for (const [name, count, radius] of PROP_LIST){
+    let scene0 = null;
+    for (const url of cdnUrls(REPOS.dun, base + name)){
+      try {
+        const gltf = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+        scene0 = gltf.scene; break;
+      } catch (e) {}
+    }
+    if (!scene0) continue;
+    for (let i = 0; i < count; i++){
+      const inst = skeletonClone(scene0);
+      const side = (i % 2 === 0) ? -1 : 1;
+      const zz = -7 - (i / Math.max(1, count)) * 44 - Math.random() * 4;
+      inst.position.set(side * (radius + Math.random() * 1.5), 0, zz);
+      inst.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      scene.add(inst);
     }
   }
-  GLB.state = 'failed';
-  setModelStatus('مش قادرين نحمّل الوحوش المجسّمة — بنلعب بالنسخة البسيطة');
-  return false;
 }
 
 function playClip(m, name, once){
@@ -420,9 +517,11 @@ function playClip(m, name, once){
   m.cur = name;
 }
 
-function makeMonsterGLB(element, strong){
+function makeMonsterGLB(element, strong, type){
+  type = type || 'minion';
+  const src = LOADED[type];
   const root = new THREE.Group();
-  const inst = skeletonClone(GLB.template);
+  const inst = skeletonClone(src.template);
   const mats = [];
   inst.traverse(o => {
     if (o.isMesh && o.material){
@@ -440,7 +539,7 @@ function makeMonsterGLB(element, strong){
   const mixer = new THREE.AnimationMixer(inst);
   const actions = {};
   ['Walking_A', '1H_Melee_Attack_Slice_Diagonal', 'Hit_A', 'Death_A', 'Idle'].forEach(n => {
-    if (GLB.clips[n]) actions[n] = mixer.clipAction(GLB.clips[n]);
+    if (src.clips[n]) actions[n] = mixer.clipAction(src.clips[n]);
   });
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9),
     new THREE.MeshBasicMaterial({ map: GLOW, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -548,7 +647,10 @@ function spawnMonster(opts){
   opts = opts || {};
   const element = opts.element || (Math.random() > 0.45 ? 'fire' : 'ice');
   const strong = opts.strong != null ? opts.strong : Math.random() > 0.82;
-  const m = GLB.ready ? makeMonsterGLB(element, strong) : makeMonster(element, strong);
+  const types = ['minion', 'rogue'].filter(t => LOADED[t].ready);
+  const type = types.length ? types[Math.floor(Math.random() * types.length)] : null;
+  const m = type ? makeMonsterGLB(element, strong, type) : makeMonster(element, strong);
+  if (type) m.type = type;
   m.maxHp = m.hp;
   m.root.position.set((Math.random() - 0.5) * 11, 0, -34 - Math.random() * 12);
   scene.add(m.root);
@@ -754,6 +856,7 @@ function castSpell(index){
   if (!sp || cooldowns[index] > 0) return false;
   cooldowns[index] = sp.cd * S.castMul;
   sfx.cast(S.element);
+  wizardCast();
   const dmg = sp.dmg + S.bonusDmg;
   const tgt = aimTarget();
 
@@ -786,7 +889,7 @@ function castSpell(index){
   }
 
   const count = sp.kind === 'spread' ? 3 : 1;
-  const baseDir = new THREE.Vector3().subVectors(tgt.point, camera.position).normalize();
+  const baseDir = new THREE.Vector3().subVectors(tgt.point, wizardOrigin()).normalize();
   for (let i = 0; i < count; i++){
     const dir = baseDir.clone();
     if (count > 1){
@@ -795,7 +898,7 @@ function castSpell(index){
       dir.y += (i - 1) * 0.02;
       dir.normalize();
     }
-    spawnShot(camera.position.clone().add(new THREE.Vector3(0, -0.12, 0)).add(dir.clone().multiplyScalar(0.7)), dir, sp, dmg, i);
+    spawnShot(wizardOrigin(), dir, sp, dmg, i);
   }
   pulseCross();
   return true;
@@ -959,8 +1062,8 @@ function updateMonsters(dt){
     if (m.hitT > 0) m.hitT -= dt;
 
     // reach the wizard
-    const dist = Math.hypot(m.root.position.x, m.root.position.z - camera.position.z);
-    if (dist < 1.9 && m.atkT <= 0 && !frozen){
+    const dist = Math.hypot(m.root.position.x, m.root.position.z - WIZ_Z);
+    if (dist < 2.1 && m.atkT <= 0 && !frozen){
       m.atkT = 1.4; m.atk = 0.55;
       setTimeout(() => {
         if (S.phase !== 'playing' || m.dead) return;
@@ -1087,6 +1190,8 @@ function pickUpgrade(u){
 /* ============================ flow ============================ */
 function selectElement(el2){
   S.element = el2;
+  if (wizard){ scene.remove(wizard.root); wizard = null; }
+  if (typeof scene !== 'undefined' && scene && LOADED.mage) buildWizard();
   document.getElementById('pickIce').classList.toggle('sel', el2 === 'ice');
   document.getElementById('pickFire').classList.toggle('sel', el2 === 'fire');
   document.getElementById('startEl').textContent = el2 === 'ice' ? 'الجليد' : 'النار';
@@ -1174,9 +1279,9 @@ function update(dt, now){
 
   if (S.phase === 'playing'){
     S.spawnT -= dt;
-    const modelSettled = (GLB.state === 'ready' || GLB.state === 'failed');
+    const modelSettled = ((LOADED.minion.state === 'ready' || LOADED.minion.state === 'failed') && (LOADED.mage.state === 'ready' || LOADED.mage.state === 'failed'));
     if (!modelSettled && S.kills === 0 && S.monsters.length === 0){
-      setModelStatus(GLB.state === 'loading' ? ('بنحمّل الوحوش… ' + (GLB.pct || 0) + '%') : 'بنستنى الوحوش…');
+      setModelStatus(LOADED.minion.state === 'loading' ? 'بنحمّل الوحوش…' : 'بنستنى الوحوش…');
       S.spawnT = 0.4;
     }
     if (S.spawnT <= 0 && S.monsters.length < 8 && (modelSettled || S.monsters.length > 0 || S.kills > 0)){
@@ -1215,9 +1320,10 @@ function update(dt, now){
   S.shake = Math.max(0, S.shake - dt * 1.5);
   const hurtK = S.hurt > 0 ? (S.hurt -= dt * 2.2) : 0;
   const t = now / 1000;
-  camera.position.x = Math.sin(t * 0.6) * 0.04 + (Math.random() - 0.5) * shake * 0.5;
-  camera.position.y = 1.6 + Math.sin(t * 1.2) * 0.02 + (Math.random() - 0.5) * shake * 0.4 - Math.max(0, hurtK) * 0.06;
-  camera.lookAt(0, 1.35, -12);
+  camera.position.x = Math.sin(t * 0.6) * 0.05 + (Math.random() - 0.5) * shake * 0.5;
+  camera.position.y = 3.4 + Math.sin(t * 1.2) * 0.03 + (Math.random() - 0.5) * shake * 0.4 - Math.max(0, hurtK) * 0.08;
+  camera.position.z = 9.6;
+  camera.lookAt(0, 1.6, WIZ_Z - 1.4);
 }
 
 addEventListener('resize', () => {
@@ -1229,7 +1335,15 @@ addEventListener('resize', () => {
 /* ============================ boot ============================ */
 initThree();
 initParticles();
-loadMonsterModel();
+loadAsset('mage').then(() => {
+  buildWizard();
+  return loadAsset('minion');
+}).then(() => {
+  loadAsset('rogue');
+  loadProps();
+  setModelStatus(LOADED.mage.ready && LOADED.minion.ready ? 'الساحر والوحوش جاهزين' : 'بنلعب بالنسخة البسيطة');
+  setTimeout(() => { if (S.phase === 'playing') setModelStatus(''); }, 2200);
+});
 selectElement('fire');
 updateHud();
 requestAnimationFrame(frame);
@@ -1240,7 +1354,7 @@ if (S.demo){
   setInterval(() => { if (S.phase === 'playing') castSpell(Math.floor(Math.random() * 4)); }, 900);
 }
 
-window.__w3 = { S, SPELLS, GLB, loadMonsterModel, castSpell, spawnMonster, damageMonster, begin, selectElement, classify, pickUpgrade, scene, camera, renderer, THREE };
+window.__w3 = { S, SPELLS, LOADED, loadAsset, wizard: () => wizard, castSpell, spawnMonster, damageMonster, begin, selectElement, classify, pickUpgrade, scene, camera, renderer, THREE };
 </script>
 </body>
 </html>
