@@ -344,6 +344,7 @@ function layoutTargets(items, decoys, kind){
     const cxi = i % cols, cyi = Math.floor(i / cols);
     t.x = W * (0.16 + 0.68 * (cols === 1 ? 0.5 : cxi / (cols - 1)));
     t.y = H * (0.26 + 0.42 * (rows === 1 ? 0.4 : cyi / (rows - 1)));
+    t.hx = t.x; t.hy = t.y;
     S.targets.push(t);
   });
 }
@@ -584,10 +585,9 @@ function update(dt, now){
   S.targets.forEach(t => {
     if (t.wrongT > 0) t.wrongT -= dt;
     if (t.taken) return;
-    t.x += Math.sin(now * 0.0004 + t.phase) * U * 0.02;
-    t.y += Math.cos(now * 0.0005 + t.phase) * U * 0.015;
-    t.x = Math.max(W * 0.1, Math.min(W * 0.9, t.x));
-    t.y = Math.max(H * 0.2, Math.min(H * 0.68, t.y));
+    const hx = (t.hx || t.x), hy = (t.hy || t.y);
+    t.x = hx + Math.sin(now * 0.0004 + t.phase) * U * 0.22;
+    t.y = hy + Math.cos(now * 0.0005 + t.phase) * U * 0.16;
   });
 
   // dwell-to-touch
