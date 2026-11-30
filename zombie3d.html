@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<title>شارع الزومبي — منظور أول</title>
+<style>
+  :root{ --gold:#ffcf6b; --red:#ff5a5a; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; background:#05070d; overflow:hidden; }
+  body{ font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; color:#fff; user-select:none; touch-action:none; }
+  #v{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; left:-10px; top:-10px; }
+  #c{ position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
+  .top{ position:absolute; top:calc(10px + env(safe-area-inset-top)); left:0; right:0; display:flex; align-items:flex-start; justify-content:space-between; padding:0 14px; gap:10px; }
+  .hearts{ font-size:22px; letter-spacing:2px; text-shadow:0 2px 10px rgba(0,0,0,.8); }
+  .hearts .off{ opacity:.22; }
+  .pill{ background:rgba(10,14,22,.62); border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:6px 12px; font-size:13px; backdrop-filter:blur(6px); }
+  .scorebox{ text-align:left; }
+  .scorebox b{ font-size:22px; color:var(--gold); display:block; line-height:1; }
+  .scorebox span{ font-size:11px; opacity:.6; }
+  .wave{ position:absolute; top:calc(58px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); font-size:12px; opacity:.85; background:rgba(10,14,22,.55); border:1px solid rgba(255,255,255,.1); border-radius:999px; padding:5px 14px; }
+  .guide{ position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:0; right:0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding:0 12px; }
+  .chip{ background:rgba(10,14,22,.66); border:1px solid rgba(255,255,255,.13); border-radius:12px; padding:7px 12px; font-size:13px; backdrop-filter:blur(6px); }
+  .chip b{ color:var(--gold); }
+  #cross{ position:fixed; z-index:6; width:64px; height:64px; margin:-32px 0 0 -32px; pointer-events:none; display:none; }
+  #cross .ring{ position:absolute; inset:0; border:2px solid rgba(255,255,255,.55); border-radius:50%; box-shadow:0 0 18px rgba(120,200,255,.45), inset 0 0 14px rgba(120,200,255,.25); transition:transform .08s ease-out; }
+  #cross .dot{ position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:#fff; opacity:.9; }
+  #cross.hit .ring{ transform:scale(1.35); border-color:#fff; }
+  .combo{ position:fixed; left:50%; top:32%; transform:translate(-50%,-50%) scale(.9); font-size:30px; font-weight:800; color:var(--gold); opacity:0; transition:opacity .2s, transform .2s; text-shadow:0 4px 22px rgba(0,0,0,.9); z-index:6; pointer-events:none; }
+  .combo.on{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+  .flash{ position:fixed; inset:0; background:radial-gradient(circle at 50% 50%, rgba(255,40,40,0) 35%, rgba(255,30,30,.55) 100%); opacity:0; pointer-events:none; z-index:7; transition:opacity .18s; }
+  .dmg{ position:fixed; z-index:6; font-weight:800; font-size:20px; color:#fff; pointer-events:none; text-shadow:0 2px 8px rgba(0,0,0,.9); transform:translate(-50%,-50%); }
+  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:26px; text-align:center;
+    background:radial-gradient(circle at 50% 30%, #14203a 0%, #070a12 55%, #04060a 100%); }
+  .screen.hide{ display:none; }
+  .screen h1{ margin:0; font-size:30px; letter-spacing:.5px; }
+  .screen h1 span{ color:var(--red); }
+  .screen p{ margin:0; font-size:14px; line-height:1.7; opacity:.8; max-width:340px; }
+  .btn{ pointer-events:auto; margin-top:6px; border:0; border-radius:16px; padding:15px 34px; font-size:18px; font-weight:800; color:#0a0f18;
+    background:linear-gradient(180deg,#ffd98a,#f2a83c); box-shadow:0 10px 30px rgba(242,168,60,.35); font-family:inherit; }
+  .btn:active{ transform:translateY(1px); }
+  .map{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:4px; }
+  .map div{ background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 12px; font-size:13px; }
+  .map b{ color:var(--gold); }
+  .small{ font-size:12px; opacity:.55; }
+  #over .score{ font-size:44px; font-weight:800; color:var(--gold); margin:0; }
+  #status{ position:fixed; bottom:calc(58px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); font-size:11px; opacity:.5; z-index:6; pointer-events:none; }
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="top">
+    <div class="hearts" id="hearts">❤️❤️❤️</div>
+    <div class="scorebox"><b id="score">0</b><span>النقاط</span></div>
+  </div>
+  <div class="wave" id="wave">الموجة 1</div>
+  <div class="guide">
+    <div class="chip"><b>✊</b> لكمة</div>
+    <div class="chip"><b>🖐</b> دفعة</div>
+    <div class="chip">حرّك إيدك بسرعة على الزومبي</div>
+  </div>
+</div>
+<div id="cross"><div class="ring"></div><div class="dot"></div></div>
+<div class="combo" id="combo"></div>
+<div class="flash" id="flash"></div>
+<div id="status"></div>
+
+<div class="screen" id="start">
+  <h1>شارع <span>الزومبي</span></h1>
+  <p>إنت واقف في نص الشارع بالليل. الزومبي جايين عليك من قدام. اضربهم بإيدك: لكمة أو دفعة.</p>
+  <div class="map">
+    <div><b>✊</b> لكمة — ضرر 2</div>
+    <div><b>🖐</b> دفعة — ضرر 1 + تزحلق</div>
+  </div>
+  <p class="small">الكاميرا شغالة للتتبع بس — صورتك مش بتظهر على الشاشة. قف على بعد مترين والبس إيدك في الكادر.</p>
+  <button class="btn" id="startBtn">ابدأ اللعب</button>
+  <p class="small">من غير كاميرا؟ اسحب بالماوس أو الصباع برضه ينفع.</p>
+</div>
+
+<div class="screen hide" id="over">
+  <h1>خلصت <span>القلوب</span></h1>
+  <p class="score" id="finalScore">0</p>
+  <p>أعلى نتيجة: <b id="bestScore">0</b></p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================ state ============================ */
+const S = {
+  phase: 'idle',            // idle | playing | over
+  score: 0, best: 0, wave: 1, hearts: 3, combo: 0, comboT: 0,
+  zombies: [], parts: [], numbers: [],
+  shake: 0, hurt: 0,
+  cameraReady: false, trackerReady: false,
+  cursor: { x: 0, y: 0, px: 0, py: 0, pt: 0, has: false, seen: 0 },
+  current: null, lastGestureAt: 0,
+  spawnT: 1.5, spawnGap: 2.2, killed: 0, waveKills: 0, waveNeed: 5,
+  demo: /(\?|&)demo=1/.test(location.search)
+};
+
+const video = document.getElementById('v');
+const canvas = document.getElementById('c');
+const el = {
+  hearts: document.getElementById('hearts'),
+  score: document.getElementById('score'),
+  wave: document.getElementById('wave'),
+  combo: document.getElementById('combo'),
+  flash: document.getElementById('flash'),
+  cross: document.getElementById('cross'),
+  status: document.getElementById('status'),
+  start: document.getElementById('start'),
+  over: document.getElementById('over'),
+  finalScore: document.getElementById('finalScore'),
+  bestScore: document.getElementById('bestScore')
+};
+try { S.best = parseInt(localStorage.getItem('zm3d_best') || '0', 10) || 0; } catch (e) {}
+el.bestScore.textContent = S.best;
+
+/* ============================ three setup ============================ */
+let renderer, scene, camera, raycaster = new THREE.Raycaster();
+const tmpV = new THREE.Vector3();
+const clock = new THREE.Clock();
+let skyMat;
+
+function initThree(){
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.28;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070d);
+  scene.fog = new THREE.FogExp2(0x0a1020, 0.024);
+
+  camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 260);
+  camera.position.set(0, 1.62, 2.2);
+  camera.lookAt(0, 1.45, -12);
+
+  buildLights();
+  buildSky();
+  buildStreet();
+  buildRain();
+}
+
+function buildLights(){
+  scene.add(new THREE.AmbientLight(0x1b2438, 0.9));
+  scene.add(new THREE.HemisphereLight(0x3c5280, 0x11151d, 0.9));
+  const moon = new THREE.DirectionalLight(0x9db4e0, 0.6);
+  moon.position.set(-12, 26, -18);
+  scene.add(moon);
+  const rim = new THREE.DirectionalLight(0x6f7bff, 0.22);
+  rim.position.set(10, 8, 20);
+  scene.add(rim);
+
+  // phone-flashlight style beam so the zombies in front of you are lit
+  const torch = new THREE.SpotLight(0xfff0d0, 40, 38, 0.78, 0.92, 1.3);
+  torch.position.set(0, 1.55, 0.6);
+  const torchTarget = new THREE.Object3D();
+  torchTarget.position.set(0, 1.0, -16);
+  scene.add(torchTarget);
+  torch.target = torchTarget;
+  scene.add(torch);
+}
+
+function buildSky(){
+  const geo = new THREE.SphereGeometry(200, 24, 16);
+  skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x04060e) }, bottom: { value: new THREE.Color(0x1a2440) }, glow: { value: new THREE.Color(0x5a3b2a) } },
+    vertexShader: 'varying float vY; void main(){ vY = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying float vY; uniform vec3 top; uniform vec3 bottom; uniform vec3 glow;
+      void main(){
+        float t = clamp(vY*0.5+0.5, 0.0, 1.0);
+        vec3 c = mix(bottom, top, pow(t, 0.75));
+        float h = smoothstep(0.52, 0.46, t);   // city glow near horizon
+        c += glow * h * 0.55;
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  });
+  scene.add(new THREE.Mesh(geo, skyMat));
+}
+
+/* ---------- procedural textures ---------- */
+function asphaltTexture(){
+  const s = 512, cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#14171d'; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 9000; i++){
+    const g = 12 + Math.random() * 26;
+    x.fillStyle = `rgba(${g + 6},${g + 8},${g + 12},${Math.random() * 0.55})`;
+    const r = Math.random() * 2.6;
+    x.fillRect(Math.random() * s, Math.random() * s, r, r);
+  }
+  // lane dashes down the middle
+  x.fillStyle = 'rgba(226,214,170,0.42)';
+  for (let i = 0; i < 4; i++) x.fillRect(s / 2 - 6, i * (s / 4) + 18, 12, s / 9);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 26);
+  t.anisotropy = 4;
+  return t;
+}
+
+function glowTexture(){
+  const s = 128, cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,240,210,0.55)');
+  g.addColorStop(0.6, 'rgba(255,220,170,0.16)');
+  g.addColorStop(1, 'rgba(255,200,140,0)');
+  x.fillStyle = g; x.fillRect(0, 0, s, s);
+  return new THREE.CanvasTexture(cv);
+}
+
+function shadowTexture(){
+  const s = 128, cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, 'rgba(0,0,0,0.62)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, s, s);
+  return new THREE.CanvasTexture(cv);
+}
+let SHADOW_TEX = null;
+
+function buildingTexture(seed, floors, cols){
+  const w = 256, h = 512, cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  const em = document.createElement('canvas'); em.width = w; em.height = h;
+  const ge = em.getContext('2d');
+  g.fillStyle = '#0d1017'; g.fillRect(0, 0, w, h);
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, w, h);
+  let rnd = seed * 9301 + 49297;
+  const rand = () => { rnd = (rnd * 9301 + 49297) % 233280; return rnd / 233280; };
+  const pad = 18, gw = (w - pad * 2) / cols, gh = (h - pad * 2) / floors;
+  for (let r = 0; r < floors; r++){
+    for (let c = 0; c < cols; c++){
+      const x = pad + c * gw + gw * 0.18, y = pad + r * gh + gh * 0.18;
+      const ww = gw * 0.64, wh = gh * 0.56;
+      const lit = rand() > 0.42;
+      if (lit){
+        const warm = rand() > 0.28;
+        const col = warm ? '#ffce8a' : '#9fd0ff';
+        g.fillStyle = col; g.globalAlpha = 0.85; g.fillRect(x, y, ww, wh); g.globalAlpha = 1;
+        ge.fillStyle = col; ge.fillRect(x, y, ww, wh);
+      } else {
+        g.fillStyle = '#161a22'; g.fillRect(x, y, ww, wh);
+      }
+    }
+  }
+  const map = new THREE.CanvasTexture(cv);
+  const emi = new THREE.CanvasTexture(em);
+  return { map, emi };
+}
+
+/* ---------- street ---------- */
+const street = new THREE.Group();
+function buildStreet(){
+  // road
+  const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTexture(), color: 0xffffff, roughness: 0.55, metalness: 0.34 });
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(16, 260), roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0, -110);
+  street.add(road);
+
+  // sidewalks
+  const walkMat = new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.9 });
+  [-1, 1].forEach(s => {
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(4, 0.18, 260), walkMat);
+    walk.position.set(s * 10, 0.09, -110);
+    street.add(walk);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 260), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.85 }));
+    curb.position.set(s * 8.05, 0.11, -110);
+    street.add(curb);
+  });
+
+  // buildings
+  const seeds = [1, 2, 3, 4, 5];
+  const texCache = seeds.map(s => buildingTexture(s, 10 + s, 4 + (s % 3)));
+  let z = 8;
+  while (z > -210){
+    [-1, 1].forEach(side => {
+      const w = 9 + Math.random() * 6;
+      const d = 12 + Math.random() * 10;
+      const h = 9 + Math.random() * 20;
+      const t = texCache[Math.floor(Math.random() * texCache.length)];
+      const mat = new THREE.MeshStandardMaterial({
+        map: t.map, emissiveMap: t.emi, emissive: 0xffffff, emissiveIntensity: 1.9,
+        color: 0x8d94a3, roughness: 0.85, metalness: 0.05
+      });
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      b.position.set(side * (12 + w / 2 + Math.random() * 3), h / 2, z - d / 2);
+      street.add(b);
+    });
+    z -= 16 + Math.random() * 8;
+  }
+
+  // streetlights
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x1b1f27, roughness: 0.7, metalness: 0.6 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  for (let i = 0; i < 6; i++){
+    const side = i % 2 === 0 ? -1 : 1;
+    const zz = -6 - i * 22;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 5.6, 8), lampMat);
+    pole.position.set(side * 7.4, 2.8, zz);
+    street.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), lampMat);
+    arm.position.set(side * 6.7, 5.55, zz);
+    street.add(arm);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), bulbMat);
+    bulb.position.set(side * 6.0, 5.45, zz);
+    street.add(bulb);
+    // glow sprite around the lamp
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc98a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85 }));
+    glow.scale.set(4.5, 4.5, 1);
+    glow.position.set(side * 6.0, 5.45, zz);
+    street.add(glow);
+    // pool of light on the road
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffbe7a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.32 }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(side * 4.6, 0.03, zz);
+    street.add(pool);
+    if (i < 4){
+      const pl = new THREE.PointLight(0xffc98a, 26, 26, 2);
+      pl.position.set(side * 6.0, 5.3, zz);
+      street.add(pl);
+    }
+  }
+  scene.add(street);
+}
+
+/* ---------- rain ---------- */
+let rain, rainPos;
+function buildRain(){
+  const N = 900;
+  rainPos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++){
+    rainPos[i * 3] = (Math.random() - 0.5) * 40;
+    rainPos[i * 3 + 1] = Math.random() * 18;
+    rainPos[i * 3 + 2] = -Math.random() * 70 + 10;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xaecbff, size: 0.055, transparent: true, opacity: 0.5, depthWrite: false });
+  rain = new THREE.Points(geo, mat);
+  scene.add(rain);
+}
+
+/* ============================ zombies ============================ */
+const SKIN = 0x9dbd80, SKIN2 = 0x86a86e;
+let zombieId = 0;
+
+function makeZombie(hp){
+  const root = new THREE.Group();
+  const mats = [];
+  const mk = (color, rough = 0.95, metal = 0.02) => {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: 0x000000 });
+    mats.push(m); return m;
+  };
+  const skinMat = mk(Math.random() > 0.5 ? SKIN : SKIN2);
+  const clothMat = mk([0x454d5e, 0x5a4141, 0x3b4a58, 0x55503f][Math.floor(Math.random() * 4)]);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.66, 0.3), clothMat);
+  torso.position.y = 1.12; root.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10), skinMat);
+  head.position.y = 1.6; head.scale.set(1, 1.1, 1.05); root.add(head);
+
+  // jaw / eyes glow
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+  const eyes = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), eyeMat);
+  eyes.position.set(0.06, 1.62, 0.14); root.add(eyes);
+  const eyes2 = eyes.clone(); eyes2.position.x = -0.06; root.add(eyes2);
+
+  const armGeo = new THREE.BoxGeometry(0.13, 0.6, 0.13);
+  const legGeo = new THREE.BoxGeometry(0.16, 0.86, 0.18);
+
+  const arms = [], legs = [];
+  [-1, 1].forEach(s => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(s * 0.35, 1.4, 0);
+    const arm = new THREE.Mesh(armGeo, skinMat);
+    arm.position.y = -0.3; shoulder.add(arm);
+    root.add(shoulder); arms.push(shoulder);
+
+    const hip = new THREE.Group();
+    hip.position.set(s * 0.15, 0.95, 0);
+    const leg = new THREE.Mesh(legGeo, clothMat);
+    leg.position.y = -0.43; hip.add(leg);
+    root.add(hip); legs.push(hip);
+  });
+
+  // fake contact shadow
+  if (!SHADOW_TEX) SHADOW_TEX = shadowTexture();
+  const sh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, depthWrite: false })
+  );
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; root.add(sh);
+
+  return {
+    id: ++zombieId, root, mats, arms, legs, shadow: sh,
+    hp, maxHp: hp,
+    speed: 1.15 + Math.random() * 1.0 + (S.wave - 1) * 0.12,
+    phase: Math.random() * Math.PI * 2,
+    hitT: 0, stagger: 0, dead: false, atk: 0,
+    kind: Math.random() > 0.82 ? 'brute' : 'walker'
+  };
+}
+
+function spawnZombie(opts = {}){
+  const hp = opts.hp || (3 + Math.floor(Math.random() * 2) + Math.floor(S.wave / 2));
+  const z = makeZombie(hp);
+  if (z.kind === 'brute'){
+    z.root.scale.setScalar(1.28);
+    z.hp = z.maxHp = hp + 3;
+    z.speed *= 0.82;
+    z.mats.forEach(m => { m.color.offsetHSL(-0.02, 0.06, -0.06); });
+  }
+  z.root.position.set((Math.random() - 0.5) * 6.2, 0, -38 - Math.random() * 14);
+  z.root.rotation.y = Math.PI; // face camera
+  scene.add(z.root);
+  S.zombies.push(z);
+  return z;
+}
+
+/* ============================ particles & numbers ============================ */
+const PART_N = 260;
+let partGeo, partMesh, partData = [];
+function initParticles(){
+  partGeo = new THREE.BufferGeometry();
+  const pos = new Float32Array(PART_N * 3);
+  partGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  partMesh = new THREE.Points(partGeo, new THREE.PointsMaterial({ color: 0xff4444, size: 0.1, transparent: true, opacity: 0.95, depthWrite: false }));
+  scene.add(partMesh);
+  for (let i = 0; i < PART_N; i++) partData.push({ life: 0, vx: 0, vy: 0, vz: 0, x: 0, y: -99, z: 0 });
+}
+function burst(x, y, z, color){
+  let spawned = 0;
+  for (let i = 0; i < PART_N && spawned < 14; i++){
+    const p = partData[i];
+    if (p.life > 0) continue;
+    p.life = 0.5 + Math.random() * 0.35;
+    p.x = x; p.y = y; p.z = z;
+    p.vx = (Math.random() - 0.5) * 4.2;
+    p.vy = 1.2 + Math.random() * 3.4;
+    p.vz = (Math.random() - 0.5) * 3.2;
+    spawned++;
+  }
+  partMesh.material.color.set(color || 0xff4444);
+}
+function updateParticles(dt){
+  const pos = partGeo.attributes.position.array;
+  for (let i = 0; i < PART_N; i++){
+    const p = partData[i];
+    if (p.life > 0){
+      p.life -= dt;
+      p.vy -= 9.2 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < 0.03){ p.y = 0.03; p.vy *= -0.32; p.vx *= 0.6; p.vz *= 0.6; }
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    } else {
+      pos[i * 3 + 1] = -99;
+    }
+  }
+  partGeo.attributes.position.needsUpdate = true;
+}
+
+function popDamage(worldPos, text, color){
+  tmpV.copy(worldPos).project(camera);
+  const x = (tmpV.x * 0.5 + 0.5) * innerWidth;
+  const y = (-tmpV.y * 0.5 + 0.5) * innerHeight;
+  const d = document.createElement('div');
+  d.className = 'dmg';
+  d.textContent = text;
+  d.style.color = color || '#fff';
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+  document.body.appendChild(d);
+  let t0 = performance.now();
+  const anim = () => {
+    const k = (performance.now() - t0) / 620;
+    if (k >= 1){ d.remove(); return; }
+    d.style.transform = `translate(-50%,-50%) translateY(${-46 * k}px) scale(${1.15 - k * 0.35})`;
+    d.style.opacity = String(1 - k * k);
+    requestAnimationFrame(anim);
+  };
+  requestAnimationFrame(anim);
+}
+
+/* ============================ audio ============================ */
+let ac = null;
+function ensureAudio(){ if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); }
+function tone(freq, dur, type, vol, slideTo){
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, ac.currentTime);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol == null ? 0.16 : vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur + 0.03);
+}
+const sfx = {
+  punch(){ tone(150, 0.12, 'square', 0.12, 70); tone(320, 0.07, 'triangle', 0.08, 120); },
+  slap(){ tone(240, 0.14, 'sawtooth', 0.08, 90); },
+  hit(){ tone(90, 0.16, 'sine', 0.2, 45); },
+  kill(){ tone(70, 0.3, 'sawtooth', 0.16, 34); },
+  hurt(){ tone(180, 0.32, 'sine', 0.2, 60); }
+};
+
+/* ============================ camera + hand tracking (picture never drawn) ============================ */
+async function startCamera(){
+  if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false
+    });
+  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+  video.srcObject = stream;
+  await new Promise(res => {
+    if (video.readyState >= 2) return res();
+    video.onloadeddata = () => res();
+    setTimeout(res, 4000);
+  });
+  try { await video.play(); } catch (e) {}
+  S.cameraReady = video.videoWidth > 0;
+  return S.cameraReady;
+}
+
+let landmarker = null, lastVideoTime = -1, lastDetectAt = 0;
+async function initTracker(){
+  const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numHands: 1,
+    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+  };
+  try { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts); }
+  catch (e){ opts.baseOptions.delegate = 'CPU'; landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts); }
+  S.trackerReady = !!landmarker;
+  return S.trackerReady;
+}
+
+const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18];
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function classify(lm){
+  if (!lm || lm.length < 21) return null;
+  const wrist = lm[0];
+  const scale = d2(lm[0], lm[9]) || 0.08;
+  const ext = TIPS.map((t, i) => d2(lm[t], wrist) > d2(lm[PIPS[i]], wrist) * 1.16);
+  const [i1, i2, i3, i4] = ext;
+  const pinchDist = d2(lm[4], lm[8]);
+  const indexOut = d2(lm[8], wrist) > d2(lm[5], wrist) * 1.06;
+  if (pinchDist < scale * 0.62 && indexOut && !i2) return 'pinch';
+  if (i1 && i2 && !i3 && !i4) return 'victory';
+  if (i1 && i2 && i3 && i4) return 'palm';
+  if (!i1 && !i2 && !i3 && !i4) return 'fist';
+  return null;
+}
+
+function detectHands(now){
+  if (!landmarker || !video.videoWidth) return;
+  if (video.currentTime === lastVideoTime) return;
+  if (now - lastDetectAt < 26) return;
+  lastDetectAt = now; lastVideoTime = video.currentTime;
+  let res = null;
+  try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  const hands = (res && res.landmarks) || [];
+  if (!hands.length){ S.current = null; return; }
+  const lm = hands[0];
+  S.current = classify(lm);
+  // mirror x so the hand moves the cursor the same way as a mirror view
+  const x = (1 - lm[9].x) * innerWidth;
+  const y = lm[9].y * innerHeight;
+  moveCursor(x, y, now);
+}
+
+/* ============================ cursor / swings ============================ */
+const GRACE = 420;
+function moveCursor(x, y, now){
+  const c = S.cursor;
+  if (!c.has){ c.x = c.px = x; c.y = c.py = y; c.pt = now; c.seen = now; c.has = true; return; }
+  const nx = c.x + (x - c.x) * 0.72;
+  const ny = c.y + (y - c.y) * 0.72;
+  const dt = Math.max(0.008, (now - c.pt) / 1000);
+  const seg = Math.hypot(nx - c.x, ny - c.y);
+  c.px = c.x; c.py = c.y; c.x = nx; c.y = ny; c.pt = now; c.seen = now;
+  if (S.phase !== 'playing') return;
+  const speed = seg / dt;
+  if (speed < 520) return;
+  strike(nx, ny, S.current || 'fist');
+}
+
+function screenRadius(dist){
+  // projected size of a ~1m wide zombie at distance d
+  const fovRad = camera.fov * Math.PI / 180;
+  const hPx = innerHeight / (2 * Math.tan(fovRad / 2));
+  return Math.max(46, (1.15 / Math.max(1, dist)) * hPx * 0.55);
+}
+
+function strike(px, py, gesture){
+  if (S.phase !== 'playing') return;
+  const nx = (px / innerWidth) * 2 - 1;
+  const ny = -(py / innerHeight) * 2 + 1;
+  raycaster.setFromCamera({ x: nx, y: ny }, camera);
+  raycaster.far = 16;
+
+  let best = null, bestScore = Infinity;
+  // 1) direct ray hit
+  for (const z of S.zombies){
+    if (z.dead) continue;
+    const hits = raycaster.intersectObject(z.root, true);
+    if (hits.length && hits[0].distance < bestScore){ bestScore = hits[0].distance; best = z; }
+  }
+  // 2) forgiving screen-space check
+  if (!best){
+    for (const z of S.zombies){
+      if (z.dead) continue;
+      tmpV.set(z.root.position.x, 1.25 * (z.root.scale.x || 1), z.root.position.z).project(camera);
+      if (tmpV.z > 1) continue;
+      const sx = (tmpV.x * 0.5 + 0.5) * innerWidth;
+      const sy = (-tmpV.y * 0.5 + 0.5) * innerHeight;
+      const dist = Math.hypot(sx - px, sy - py);
+      const r = screenRadius(camera.position.distanceTo(z.root.position)) * 0.95;
+      if (dist < r && dist < bestScore){ bestScore = dist; best = z; }
+    }
+  }
+  if (!best){ sfx.slap(); return; }
+  applyHit(best, gesture);
+}
+
+function applyHit(z, gesture){
+  const palm = gesture === 'palm';
+  const dmg = palm ? 1 : 2;
+  const wp = new THREE.Vector3(z.root.position.x, 1.3 * (z.root.scale.x || 1), z.root.position.z);
+  z.hp -= dmg;
+  z.hitT = 0.18;
+  z.stagger = palm ? 0.42 : 0.22;
+  if (palm) z.root.position.z -= 0.55;
+  burst(wp.x, wp.y, wp.z + 0.2, palm ? 0x9fd8ff : 0xff4444);
+  popDamage(wp, '-' + dmg, palm ? '#9fd8ff' : '#ffd166');
+  palm ? sfx.slap() : sfx.punch();
+  S.shake = Math.min(0.22, S.shake + (palm ? 0.06 : 0.1));
+  pulseCross();
+
+  if (z.hp <= 0) killZombie(z);
+}
+
+function killZombie(z){
+  if (z.dead) return;
+  z.dead = true;
+  const wp = z.root.position.clone(); wp.y = 1.2;
+  burst(wp.x, wp.y, wp.z, 0x66ff88);
+  sfx.kill();
+  S.combo++; S.comboT = 2.4;
+  S.score += 10 * Math.max(1, Math.min(5, Math.floor(S.combo / 2) + 1)) * (z.kind === 'brute' ? 2 : 1);
+  S.killed++; S.waveKills++;
+  showCombo();
+  updateHud();
+  // fall over then remove
+  z.fallT = 0;
+  scene.remove(z.root);
+  S.zombies = S.zombies.filter(o => o !== z);
+  if (S.waveKills >= S.waveNeed) nextWave();
+}
+
+function nextWave(){
+  S.wave++; S.waveKills = 0; S.waveNeed = 4 + S.wave * 2;
+  S.spawnGap = Math.max(0.85, 2.2 - S.wave * 0.12);
+  S.hearts = Math.min(5, S.hearts + (S.wave % 2 === 0 ? 1 : 0));
+  updateHud();
+  el.wave.textContent = 'الموجة ' + S.wave;
+  tone(520, 0.12, 'sine', 0.12, 780);
+  setTimeout(() => tone(700, 0.16, 'sine', 0.1, 980), 130);
+}
+
+/* ============================ hud ============================ */
+function updateHud(){
+  el.hearts.innerHTML = '❤️'.repeat(S.hearts) + '<span class="off">' + '❤️'.repeat(Math.max(0, 5 - S.hearts)) + '</span>';
+  el.score.textContent = S.score;
+}
+let comboTimer = null;
+function showCombo(){
+  if (S.combo < 2) return;
+  el.combo.textContent = '×' + Math.min(9, S.combo) + ' كومبو';
+  el.combo.classList.add('on');
+  clearTimeout(comboTimer);
+  comboTimer = setTimeout(() => el.combo.classList.remove('on'), 700);
+}
+function pulseCross(){
+  el.cross.classList.add('hit');
+  setTimeout(() => el.cross.classList.remove('hit'), 110);
+}
+function hurt(){
+  S.hearts--; S.hurt = 1;
+  S.combo = 0;
+  updateHud();
+  sfx.hurt();
+  el.flash.style.opacity = '1';
+  setTimeout(() => { el.flash.style.opacity = '0'; }, 220);
+  if (S.hearts <= 0) gameOver();
+}
+
+/* ============================ flow ============================ */
+async function begin(){
+  ensureAudio();
+  S.phase = 'playing';
+  S.score = 0; S.hearts = 3; S.combo = 0; S.wave = 1; S.waveKills = 0; S.waveNeed = 5;
+  S.spawnT = 1.0; S.spawnGap = 2.2; S.killed = 0;
+  S.zombies.forEach(z => scene.remove(z.root));
+  S.zombies = [];
+  el.start.classList.add('hide'); el.over.classList.add('hide');
+  el.wave.textContent = 'الموجة 1';
+  updateHud();
+  if (!S.demo){
+    el.status.textContent = 'بنجهز الكاميرا…';
+    try {
+      await startCamera();
+      await initTracker();
+      el.status.textContent = S.trackerReady ? 'التتبع شغال — حرّك إيدك' : 'التتبع مش متاح، استخدم السحب بالصباع';
+    } catch (e){
+      el.status.textContent = 'مفيش كاميرا — اسحب بالصباع أو الماوس';
+    }
+    setTimeout(() => { el.status.textContent = ''; }, 4200);
+  }
+}
+
+function gameOver(){
+  S.phase = 'over';
+  if (S.score > S.best){
+    S.best = S.score;
+    try { localStorage.setItem('zm3d_best', String(S.best)); } catch (e) {}
+  }
+  el.finalScore.textContent = S.score;
+  el.bestScore.textContent = S.best;
+  el.over.classList.remove('hide');
+}
+
+document.getElementById('startBtn').addEventListener('click', begin);
+document.getElementById('againBtn').addEventListener('click', begin);
+
+/* pointer fallback */
+let ptrDown = false;
+canvas.addEventListener('pointerdown', e => { ptrDown = true; S.cursor.has = false; moveCursor(e.clientX, e.clientY, performance.now()); });
+canvas.addEventListener('pointerup', () => { ptrDown = false; });
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' || ptrDown) moveCursor(e.clientX, e.clientY, performance.now());
+});
+canvas.addEventListener('click', e => {
+  if (S.phase !== 'playing') return;
+  strike(e.clientX, e.clientY, S.current || 'fist');
+});
+
+/* ============================ loop ============================ */
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt, now);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+function update(dt, now){
+  // hand detection
+  if (S.phase === 'playing' && landmarker) detectHands(now);
+
+  // cursor follow / idle decay
+  const c = S.cursor;
+  if (c.has && now - c.seen > GRACE) c.has = false;
+  if (c.has){
+    el.cross.style.display = 'block';
+    el.cross.style.left = c.x + 'px';
+    el.cross.style.top = c.y + 'px';
+  } else if (S.phase === 'playing' && !S.trackerReady){
+    // pointer fallback: park the crosshair in the middle
+    el.cross.style.display = 'block';
+    el.cross.style.left = (innerWidth / 2) + 'px';
+    el.cross.style.top = (innerHeight / 2) + 'px';
+  } else {
+    el.cross.style.display = 'none';
+  }
+
+  if (S.phase === 'playing'){
+    // spawning
+    S.spawnT -= dt;
+    if (S.spawnT <= 0 && S.zombies.length < 9){
+      spawnZombie();
+      S.spawnT = S.spawnGap * (0.75 + Math.random() * 0.5);
+    }
+    // zombies
+    for (const z of S.zombies){
+      const spd = z.speed * (z.stagger > 0 ? 0.15 : 1);
+      z.root.position.z += spd * dt;
+      z.phase += dt * (3.1 + spd * 0.7);
+      if (z.stagger > 0) z.stagger -= dt;
+      // sway
+      z.root.position.x += Math.sin(z.phase * 0.5) * 0.006;
+      z.root.rotation.z = Math.sin(z.phase) * 0.045;
+      // walk cycle
+      const sw = Math.sin(z.phase);
+      if (z.arms[0]){ z.arms[0].rotation.x = -1.05 + sw * 0.22; z.arms[1].rotation.x = -1.05 - sw * 0.22; }
+      if (z.legs[0]){ z.legs[0].rotation.x = sw * 0.5; z.legs[1].rotation.x = -sw * 0.5; }
+      // hit flash
+      if (z.hitT > 0){
+        z.hitT -= dt;
+        const k = Math.max(0, z.hitT / 0.18);
+        z.mats.forEach(m => m.emissive.setRGB(k * 0.9, k * 0.15, k * 0.15));
+      } else {
+        z.mats.forEach(m => m.emissive.setRGB(0, 0, 0));
+      }
+      // reach the camera
+      if (z.root.position.z > camera.position.z - 1.3){
+        scene.remove(z.root);
+        S.zombies = S.zombies.filter(o => o !== z);
+        hurt();
+      }
+    }
+    // combo timer
+    if (S.comboT > 0){ S.comboT -= dt; if (S.comboT <= 0) S.combo = 0; }
+  }
+
+  // particles
+  updateParticles(dt);
+
+  // rain
+  if (rain){
+    const p = rain.geometry.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3){
+      p[i + 1] -= (14 + (i % 7)) * dt;
+      if (p[i + 1] < 0){ p[i + 1] = 16 + Math.random() * 4; p[i] = (Math.random() - 0.5) * 40; p[i + 2] = -Math.random() * 70 + 10; }
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
+  }
+
+  // camera sway + shake + hurt recoil
+  const t = now / 1000;
+  const shake = S.shake;
+  S.shake = Math.max(0, S.shake - dt * 1.4);
+  const hurtK = S.hurt > 0 ? (S.hurt -= dt * 2.2) : 0;
+  camera.position.x = Math.sin(t * 0.7) * 0.03 + (Math.random() - 0.5) * shake * 0.6;
+  camera.position.y = 1.62 + Math.sin(t * 1.1) * 0.02 + (Math.random() - 0.5) * shake * 0.5 - Math.max(0, hurtK) * 0.08;
+  camera.rotation.z = (Math.random() - 0.5) * shake * 0.06 + Math.sin(t * 0.5) * 0.004;
+  camera.lookAt(0, 1.42, -12);
+}
+
+function resize(){
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+/* ============================ boot ============================ */
+initThree();
+initParticles();
+updateHud();
+requestAnimationFrame(frame);
+
+if (S.demo){
+  el.start.classList.add('hide');
+  begin();
+  setInterval(() => { if (S.phase === 'playing') strike(innerWidth * (0.3 + Math.random() * 0.4), innerHeight * (0.42 + Math.random() * 0.3), Math.random() > 0.5 ? 'fist' : 'palm'); }, 1400);
+}
+
+window.__z3 = { S, spawn: spawnZombie, strike, begin, classify, scene, camera, renderer, THREE };
+</script>
+</body>
+</html>
