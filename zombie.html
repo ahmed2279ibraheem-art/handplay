@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0f0c" />
+<title>شارع الزومبي — العب بإيدك قدام الكاميرا</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='%237ee787'/%3E%3C/svg%3E" />
+<style>
+  :root{ --bg:#0b0f0c; --fg:#f0fff4; --dim:#9db3a4; --accent:#7ee787; --accent2:#ffd166; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  #c{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+  #v{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;top:0;left:0}
+
+  .hud{position:fixed;top:0;left:0;right:0;direction:ltr;display:flex;align-items:flex-start;
+    justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 0;
+    pointer-events:none;font-variant-numeric:tabular-nums;z-index:5}
+  .hud .score{font-size:clamp(22px,4.6vw,34px);font-weight:800;text-shadow:0 2px 16px rgba(0,0,0,.85)}
+  .hud .score small{display:block;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.06em}
+  .hud .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .hud .lives{font-size:20px;letter-spacing:2px;line-height:1}
+  .hud .wave{font-size:12px;color:var(--dim);font-weight:700}
+
+  .bottom{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;
+    display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;padding:0 8px}
+  .now{display:inline-block;min-width:170px;padding:7px 16px;border-radius:99px;
+    background:rgba(12,20,14,.72);border:1px solid rgba(255,255,255,.14);font-size:13.5px;font-weight:800;
+    color:var(--dim);backdrop-filter:blur(8px);transition:color .15s,border-color .15s;text-align:center}
+  .now.hot{color:#fff;border-color:rgba(126,231,135,.8);box-shadow:0 0 26px rgba(126,231,135,.3)}
+  .guide{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:98vw}
+  .g{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;
+    background:rgba(12,20,14,.7);border:1px solid rgba(255,255,255,.12);
+    font-size:11.5px;font-weight:700;color:var(--dim);backdrop-filter:blur(8px);
+    transition:color .15s,border-color .15s,box-shadow .15s}
+  .g .ic{font-size:16px;line-height:1}
+  .g.on{color:#fff;border-color:var(--c,#7ee787);box-shadow:0 0 18px rgba(126,231,135,.4)}
+  @media (max-width:400px){ .g{font-size:10.5px;padding:4px 7px} .g .ic{font-size:14px} }
+
+  .combo{position:fixed;top:calc(84px + env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:5;
+    font-size:clamp(16px,3.4vw,24px);font-weight:900;color:var(--accent2);opacity:0;transform:scale(.9);
+    transition:opacity .16s,transform .16s;pointer-events:none;text-shadow:0 0 22px rgba(255,209,102,.5)}
+  .combo.on{opacity:1;transform:scale(1)}
+
+  .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:radial-gradient(120% 90% at 50% 0%,rgba(126,231,135,.12),transparent 60%),rgba(4,8,5,.86);
+    backdrop-filter:blur(10px);overflow:auto}
+  .screen.hidden{display:none}
+  .card{width:min(600px,100%);background:linear-gradient(180deg,rgba(20,34,24,.96),rgba(8,14,10,.97));
+    border:1px solid rgba(255,255,255,.10);border-radius:22px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.65);text-align:right}
+  .kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:800;margin-bottom:8px}
+  h1{margin:0 0 4px;font-size:clamp(26px,6.6vw,38px);line-height:1.1}
+  .en{font-size:11px;color:var(--dim);letter-spacing:.18em;margin-bottom:14px;direction:ltr;text-align:right}
+  .lead{margin:0 0 14px;font-size:14.5px;line-height:1.7;color:#d8e8dd}
+  .spells{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+  .spell{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+  .spell .ic{font-size:22px;line-height:1}
+  .spell .tx b{display:block;font-size:13.5px}
+  .spell .tx span{font-size:11.5px;color:var(--dim)}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px 18px;font-size:17px;font-weight:800;
+    color:#07220f;background:linear-gradient(135deg,#c8ffd4,#7ee787 45%,#ffd166);
+    box-shadow:0 12px 34px rgba(126,231,135,.25);cursor:pointer;font-family:inherit}
+  .btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(255,255,255,.18);box-shadow:none;margin-top:10px}
+  .hint{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;min-height:18px}
+  .big{font-size:clamp(44px,11vw,60px);font-weight:900;line-height:1;margin:6px 0;color:#fff;text-shadow:0 0 40px rgba(126,231,135,.35)}
+  .statline{display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:13px;margin-bottom:16px}
+  .statline b{color:var(--fg)}
+  @media (max-width:420px){ .card{padding:20px 16px} .lead{font-size:13.5px} }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted autoplay></video>
+
+<div class="hud">
+  <div class="score"><span id="score">0</span><small>نقاط</small></div>
+  <div class="right"><div class="lives" id="lives">❤❤❤</div><div class="wave" id="wave">الموجة 1</div></div>
+</div>
+<div class="combo" id="comboEl"></div>
+<div class="bottom">
+  <span class="now" id="nowCast">ارفع إيدك</span>
+  <div class="guide" id="guide"></div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <div class="kicker">نموذج رابع · قتال بالإيد</div>
+    <h1>شارع الزومبي</h1>
+    <div class="en">ZOMBIE STREET</div>
+    <p class="lead">بطلك ماشي في شارع بالليل، والزومبي بييجوا عليه من قدام. اضربهم بإيدك قدام الكاميرا قبل ما يوصلوا له.</p>
+    <div class="spells">
+      <div class="spell"><div class="ic">✊</div><div class="tx"><b>قبضة + حركة</b><span>لكمة قوية</span></div></div>
+      <div class="spell"><div class="ic">🖐</div><div class="tx"><b>كف مفتوح + حركة</b><span>كف يزقّهم لورا</span></div></div>
+      <div class="spell"><div class="ic">🧟</div><div class="tx"><b>زومبي</b><span>نقاط وكومبو</span></div></div>
+      <div class="spell"><div class="ic">❤</div><div class="tx"><b>٣ قلوب</b><span>لو زومبي وصلك</span></div></div>
+    </div>
+    <button class="btn" id="startBtn" type="button">ابدأ</button>
+    <div class="hint">مرّر إيدك بسرعة على الزومبي. القبضة أقوى، والكف بيزقّه لورا. صورتك مش بتظهر على الشاشة — الكاميرا بتتابع إيدك بس. مفيش كاميرا؟ اسحب بالماوس أو بالصباع.</div>
+  </div>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <div class="card">
+    <div class="kicker">خلصت القلوب</div>
+    <h1 id="endTitle">محاولة حلوة</h1>
+    <div class="big" id="endScore">0</div>
+    <div class="statline"><span>أعلى موجة: <b id="endWave">1</b></span><span>أطول كومبو: <b id="endCombo">x1</b></span><span>أفضل نتيجة: <b id="endBest">0</b></span></div>
+    <button class="btn" id="againBtn" type="button">العب تاني</button>
+    <button class="btn ghost" id="backBtn" type="button">الشاشة الأولى</button>
+  </div>
+</div>
+
+<script type="module">
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false });
+const video = document.getElementById('v');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const waveEl = document.getElementById('wave');
+const comboEl = document.getElementById('comboEl');
+const nowCast = document.getElementById('nowCast');
+const guideEl = document.getElementById('guide');
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.has('demo');
+
+let W = 0, H = 0, DPR = 1, U = 1, skyGrad = null;
+function resize(){
+  DPR = Math.min(1.6, window.devicePixelRatio || 1);
+  W = Math.max(1, Math.floor(innerWidth * DPR));
+  H = Math.max(1, Math.floor(innerHeight * DPR));
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  U = Math.min(W, H) / 700;
+  skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0, '#05080a');
+  skyGrad.addColorStop(0.55, '#101b1c');
+  skyGrad.addColorStop(1, '#0a0f0c');
+}
+addEventListener('resize', resize, { passive: true });
+resize();
+
+const S = {
+  phase: 'idle',
+  mode: 'pointer',
+  score: 0, best: 0, combo: 1, bestCombo: 1, comboTimer: 0,
+  lives: 3, wave: 1, kills: 0,
+  t: 0, spawnAcc: 0, scroll: 0,
+  zombies: [], parts: [], pops: [], hits: [],
+  cursor: { x: 0, y: 0, px: 0, py: 0, pt: 0, seen: 0, has: false },
+  trail: [],
+  current: null, pending: null, pendingSince: 0,
+  cameraReady: false, trackerReady: false,
+  shake: 0, hurt: 0, flash: 0,
+  heroPunch: 0, heroPunchSide: 0,
+  demoNext: 0
+};
+
+try { S.best = Number(localStorage.getItem('zombie.best') || 0) || 0; } catch (e) {}
+
+/* ---------- guide chips ---------- */
+const MOVES = {
+  fist:  { icon: '✊', label: 'لكمة',  color: '#ff9a6b' },
+  palm:  { icon: '🖐', label: 'كف',    color: '#7ee787' }
+};
+const chipEls = {};
+for (const k of Object.keys(MOVES)){
+  const el = document.createElement('div');
+  el.className = 'g';
+  el.style.setProperty('--c', MOVES[k].color);
+  const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = MOVES[k].icon;
+  const nm = document.createElement('span'); nm.textContent = MOVES[k].label;
+  el.appendChild(ic); el.appendChild(nm);
+  guideEl.appendChild(el);
+  chipEls[k] = el;
+}
+let lastChip = 'x';
+function paintChips(cur){
+  if (cur === lastChip) return;
+  lastChip = cur;
+  for (const k of Object.keys(MOVES)) chipEls[k].classList.toggle('on', k === cur);
+}
+
+/* ---------- audio ---------- */
+let AC = null;
+function audioCtx(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function beep(freq, dur, type = 'triangle', vol = 0.09, slideTo){
+  const ac = audioCtx(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, ac.currentTime);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur + 0.03);
+}
+
+/* ---------- camera + tracking (picture never drawn) ---------- */
+async function startCamera(){
+  if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false
+    });
+  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+  video.srcObject = stream;
+  await new Promise((res) => {
+    if (video.readyState >= 2) return res();
+    video.onloadeddata = () => res();
+    setTimeout(res, 4000);
+  });
+  try { await video.play(); } catch (e) {}
+  S.cameraReady = video.videoWidth > 0;
+  return S.cameraReady;
+}
+
+let landmarker = null, lastVideoTime = -1, lastDetectAt = 0;
+
+async function initTracker(){
+  const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = {
+    baseOptions: {
+      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+      delegate: 'GPU'
+    },
+    runningMode: 'VIDEO',
+    numHands: 1,
+    minHandDetectionConfidence: 0.5,
+    minHandPresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  };
+  try {
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  } catch (e) {
+    opts.baseOptions.delegate = 'CPU';
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  }
+  S.trackerReady = !!landmarker;
+  return S.trackerReady;
+}
+
+function mapPoint(nx, ny){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const scale = Math.max(W / vw, H / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (W - dw) / 2, oy = (H - dh) / 2;
+  return { x: ox + (1 - nx) * dw, y: oy + ny * dh };
+}
+
+function d2(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+const TIPS = [8, 12, 16, 20];
+const PIPS = [6, 10, 14, 18];
+
+function classify(lm){
+  if (!lm || lm.length < 21) return null;
+  const wrist = lm[0];
+  const scale = d2(lm[0], lm[9]) || 0.08;
+  const ext = TIPS.map((t, i) => d2(lm[t], wrist) > d2(lm[PIPS[i]], wrist) * 1.16);
+  const [i1, i2, i3, i4] = ext;
+  const pinchDist = d2(lm[4], lm[8]);
+  const indexOut = d2(lm[8], wrist) > d2(lm[5], wrist) * 1.06;
+  if (pinchDist < scale * 0.62 && indexOut && !i2) return 'pinch';
+  if (i1 && i2 && !i3 && !i4) return 'victory';
+  if (i1 && i2 && i3 && i4) return 'palm';
+  if (!i1 && !i2 && !i3 && !i4) return 'fist';
+  return null;
+}
+
+let skeleton = null;
+
+function detectHands(now){
+  if (!landmarker || !video.videoWidth) return;
+  if (video.currentTime === lastVideoTime) return;
+  if (now - lastDetectAt < 28) return;
+  lastDetectAt = now; lastVideoTime = video.currentTime;
+  let res = null;
+  try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  const hands = (res && res.landmarks) || [];
+  if (!hands.length){ skeleton = null; S.current = null; return; }
+  const lm = hands[0];
+  skeleton = lm.map(p => mapPoint(p.x, p.y));
+  S.current = classify(lm);
+  const tip = mapPoint(lm[8].x, lm[8].y);
+  onCursorMove(tip.x, tip.y, now, S.current);
+}
+
+/* ---------- cursor, swipes and hits ---------- */
+const GRACE_MS = 420;
+
+function onCursorMove(x, y, now, gesture){
+  const c = S.cursor;
+  if (!c.has){
+    c.x = c.px = x; c.y = c.py = y; c.pt = now; c.seen = now; c.has = true;
+    return;
+  }
+  const sx = c.x + (x - c.x) * 0.78;
+  const sy = c.y + (y - c.y) * 0.78;
+  const dt = Math.max(0.008, (now - c.pt) / 1000);
+  const seg = Math.hypot(sx - c.x, sy - c.y);
+  c.px = c.x; c.py = c.y;
+  c.x = sx; c.y = sy;
+  c.pt = now; c.seen = now;
+
+  S.trail.push({ x: sx, y: sy, t: now });
+  if (S.trail.length > 20) S.trail.shift();
+
+  if (S.phase !== 'playing') return;
+  const speed = seg / dt;
+  if (speed < 480 * U) return;
+  swing(c.px, c.py, sx, sy, gesture || S.current || 'fist');
+}
+
+function segDist(x0, y0, x1, y1, cx, cy){
+  const dx = x1 - x0, dy = y1 - y0;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 ? ((cx - x0) * dx + (cy - y0) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(cx - (x0 + t * dx), cy - (y0 + t * dy));
+}
+
+function swing(x0, y0, x1, y1, gesture){
+  const palm = gesture === 'palm';
+  let hitAny = false;
+  for (let i = S.zombies.length - 1; i >= 0; i--){
+    const z = S.zombies[i];
+    if (z.dead) continue;
+    const cy = z.y - z.h * 0.55;
+    if (segDist(x0, y0, x1, y1, z.x, cy) > z.w * 0.75) continue;
+    hitZombie(i, palm);
+    hitAny = true;
+  }
+  if (hitAny) beep(palm ? 520 : 220, 0.08, palm ? 'sine' : 'square', 0.09, palm ? 760 : 90);
+  else beep(180, 0.05, 'sine', 0.03);
+}
+
+function hitZombie(i, palm){
+  const z = S.zombies[i];
+  S.combo = (S.t - (S.lastHit || -9) < 1.1) ? Math.min(9, S.combo + 1) : 1;
+  S.lastHit = S.t;
+  if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+
+  z.hp -= palm ? 1 : 2;
+  z.hitT = 0.22;
+  z.x += palm ? 60 * U : 26 * U;
+  z.flash = 1;
+  S.heroPunch = 0.22;
+  S.heroPunchSide = palm ? 1 : 0;
+
+  for (let k = 0; k < (palm ? 10 : 16); k++){
+    const a = Math.random() * Math.PI * 2, sp = (90 + Math.random() * 280) * U;
+    S.parts.push({
+      x: z.x, y: z.y - z.h * 0.6,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80 * U,
+      r: (2 + Math.random() * 4) * U, life: 0.45 + Math.random() * 0.4,
+      color: Math.random() < 0.5 ? '#7ee787' : '#4f8f5a'
+    });
+  }
+  S.hits.push({ x: z.x, y: z.y - z.h * 0.6, t: 0, big: !palm });
+  S.shake = Math.max(S.shake, (palm ? 6 : 12) * U);
+
+  if (z.hp <= 0){
+    z.dead = true;
+    z.deadT = 0;
+    const pts = 10 * S.combo;
+    S.score += pts;
+    S.kills++;
+    scoreEl.textContent = S.score;
+    S.pops.push({ x: z.x, y: z.y - z.h, text: '+' + pts, t: 0, color: '#ffd166' });
+    S.comboTimer = 1.5;
+    const wave = 1 + Math.floor(S.score / 150);
+    if (wave !== S.wave){ S.wave = wave; waveEl.textContent = 'الموجة ' + wave; beep(700, 0.1, 'triangle', 0.07); }
+  }
+}
+
+/* ---------- world ---------- */
+function groundY(){ return H * 0.80; }
+function heroX(){ return W * 0.24; }
+
+function spawnZombie(){
+  const scale = 0.86 + Math.random() * 0.3;
+  const h = 150 * U * scale;
+  S.zombies.push({
+    x: W + h * 0.4,
+    y: groundY() + (Math.random() - 0.5) * 26 * U,
+    h, w: h * 0.46,
+    hp: 1 + (S.wave > 2 ? 1 : 0) + (Math.random() < 0.25 ? 1 : 0),
+    speed: (24 + Math.random() * 16 + S.wave * 5) * U * (0.85 + scale * 0.3),
+    bob: Math.random() * Math.PI * 2,
+    bobSpeed: 3.4 + Math.random(),
+    hitT: 0, flash: 0, dead: false, deadT: 0,
+    tone: Math.random() < 0.5 ? '#6fae74' : '#87b36a'
+  });
+}
+
+/* ---------- game flow ---------- */
+function resetGame(){
+  S.score = 0; S.combo = 1; S.bestCombo = 1; S.comboTimer = 0; S.lastHit = -9;
+  S.lives = 3; S.wave = 1; S.kills = 0; S.t = 0; S.spawnAcc = 0;
+  S.zombies = []; S.parts = []; S.pops = []; S.hits = []; S.trail = [];
+  S.shake = 0; S.hurt = 0; S.flash = 0; S.cursor.has = false;
+  scoreEl.textContent = '0';
+  livesEl.textContent = '❤❤❤';
+  waveEl.textContent = 'الموجة 1';
+}
+
+function setCast(text, hot){
+  if (nowCast.textContent !== text) nowCast.textContent = text;
+  nowCast.classList.toggle('hot', !!hot);
+}
+
+async function begin(){
+  startScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  audioCtx();
+  resetGame();
+  S.phase = 'playing';
+  setCast('بجهز الكاميرا…', false);
+
+  if (DEMO){ S.mode = 'demo'; setCast('وضع تجربة', true); return; }
+
+  try {
+    const cam = await startCamera();
+    if (!cam) throw new Error('no-frames');
+    S.mode = 'hands';
+    setCast('بجهز متابعة اليد…', false);
+    const ok = await initTracker();
+    if (!ok) throw new Error('tracker');
+    setCast('حرّك إيدك بسرعة على الزومبي', false);
+  } catch (e) {
+    S.mode = 'pointer';
+    setCast('مفيش كاميرا — اسحب بصباعك على الزومبي', false);
+  }
+}
+
+function endGame(){
+  S.phase = 'over';
+  if (S.score > S.best){
+    S.best = S.score;
+    try { localStorage.setItem('zombie.best', String(S.best)); } catch (e) {}
+  }
+  document.getElementById('endScore').textContent = S.score;
+  document.getElementById('endWave').textContent = S.wave;
+  document.getElementById('endCombo').textContent = 'x' + S.bestCombo;
+  document.getElementById('endBest').textContent = S.best;
+  document.getElementById('endTitle').textContent = S.score >= 600 ? 'أسطورة الشارع' : S.score >= 250 ? 'تمام كده' : 'محاولة حلوة';
+  endScreen.classList.remove('hidden');
+  setCast('خلصت', false);
+  beep(180, 0.4, 'sine', 0.08, 70);
+}
+
+document.getElementById('startBtn').addEventListener('click', begin);
+document.getElementById('againBtn').addEventListener('click', begin);
+document.getElementById('backBtn').addEventListener('click', () => {
+  endScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  S.phase = 'idle';
+  S.zombies = []; S.parts = []; S.pops = []; S.hits = []; S.trail = [];
+});
+
+/* ---------- pointer fallback ---------- */
+function toCanvas(ev){
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * DPR, y: (ev.clientY - r.top) * DPR };
+}
+canvas.addEventListener('pointermove', (ev) => {
+  if (S.mode === 'hands') return;
+  const p = toCanvas(ev);
+  onCursorMove(p.x, p.y, performance.now(), 'fist');
+}, { passive: true });
+canvas.addEventListener('pointerdown', (ev) => {
+  const p = toCanvas(ev);
+  S.cursor.has = false;
+  onCursorMove(p.x, p.y, performance.now(), 'fist');
+}, { passive: true });
+
+/* ---------- drawing ---------- */
+const glowSprites = [];
+(function makeGlows(){
+  const cols = ['126,231,135', '90,200,255', '255,209,102'];
+  for (const c of cols){
+    const N = 192;
+    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d');
+    const grd = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+    grd.addColorStop(0, 'rgba(' + c + ',0.45)');
+    grd.addColorStop(0.55, 'rgba(' + c + ',0.12)');
+    grd.addColorStop(1, 'rgba(' + c + ',0)');
+    g.fillStyle = grd; g.fillRect(0, 0, N, N);
+    glowSprites.push(cv);
+  }
+})();
+
+function drawSky(){
+  ctx.fillStyle = skyGrad || '#05080a';
+  ctx.fillRect(0, 0, W, H);
+
+  // moon
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = '#dff3e6';
+  ctx.beginPath(); ctx.arc(W * 0.82, H * 0.14, 26 * U, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.10;
+  ctx.beginPath(); ctx.arc(W * 0.82, H * 0.14, 70 * U, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawCity(par){
+  const gy = groundY();
+  const base = H * 0.62;
+  const shift = (S.scroll * par) % (W * 0.5);
+  ctx.fillStyle = par > 0.5 ? '#0d1a14' : '#0a1210';
+  for (let i = -1; i < 8; i++){
+    const bw = W * 0.19;
+    const x = i * bw - shift * (par > 0.5 ? 1.4 : 1);
+    const bh = H * (0.16 + ((i * 37) % 9) / 42) * (par > 0.5 ? 1.25 : 1);
+    ctx.fillRect(x, base - bh, bw * 0.86, bh + (gy - base));
+    // windows
+    ctx.fillStyle = par > 0.5 ? 'rgba(255,209,102,0.16)' : 'rgba(126,231,135,0.10)';
+    for (let wy = base - bh + 18 * U; wy < base - 14 * U; wy += 30 * U){
+      for (let wx = x + 12 * U; wx < x + bw * 0.72; wx += 26 * U){
+        if (((wx + wy + i * 13) | 0) % 5 < 2) ctx.fillRect(wx, wy, 10 * U, 14 * U);
+      }
+    }
+    ctx.fillStyle = par > 0.5 ? '#0d1a14' : '#0a1210';
+  }
+}
+
+function drawRoad(){
+  const gy = groundY();
+  ctx.fillStyle = '#16241b';
+  ctx.fillRect(0, gy, W, H - gy);
+  ctx.fillStyle = '#20342a';
+  ctx.fillRect(0, gy, W, 10 * U);
+
+  // dashed centre line scrolling toward the player
+  const dashW = 60 * U, gap = 46 * U;
+  const off = (S.scroll * 1.5) % (dashW + gap);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  for (let x = -off; x < W + dashW; x += dashW + gap){
+    ctx.fillRect(x, gy + (H - gy) * 0.52, dashW, 5 * U);
+  }
+
+  // lamp posts
+  const lampGap = W * 0.42;
+  const lampOff = (S.scroll * 1.15) % lampGap;
+  for (let x = -lampOff; x < W + lampGap; x += lampGap){
+    ctx.strokeStyle = '#1d2b22';
+    ctx.lineWidth = 6 * U;
+    ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - 210 * U); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, gy - 210 * U); ctx.lineTo(x + 40 * U, gy - 210 * U); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,225,150,0.85)';
+    ctx.beginPath(); ctx.arc(x + 40 * U, gy - 206 * U, 6 * U, 0, Math.PI * 2); ctx.fill();
+    const g = glowSprites[2];
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(g, x + 40 * U - 90 * U, gy - 300 * U, 180 * U, 180 * U);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawHero(){
+  const x = heroX(), gy = groundY();
+  const walk = Math.sin(S.t * 7) * 0.5 + 0.5;
+  const bob = Math.sin(S.t * 7) * 3 * U;
+  const hh = 150 * U;          // total height
+  const headR = hh * 0.13;
+  const top = gy - hh + bob;
+
+  ctx.save();
+  // shadow
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.ellipse(x, gy + 4 * U, hh * 0.28, 8 * U, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // legs
+  ctx.strokeStyle = '#22303a';
+  ctx.lineWidth = 10 * U;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, gy - hh * 0.42);
+  ctx.lineTo(x - 12 * U + walk * 16 * U, gy - 2 * U);
+  ctx.moveTo(x, gy - hh * 0.42);
+  ctx.lineTo(x + 12 * U - walk * 16 * U, gy - 2 * U);
+  ctx.stroke();
+
+  // body
+  ctx.fillStyle = '#2e4a5e';
+  roundRect(x - hh * 0.15, top + headR * 1.9, hh * 0.30, hh * 0.40, 10 * U);
+  ctx.fill();
+
+  // head
+  ctx.fillStyle = '#e8c9a0';
+  ctx.beginPath(); ctx.arc(x, top + headR, headR, 0, Math.PI * 2); ctx.fill();
+  // hair
+  ctx.fillStyle = '#1b2320';
+  ctx.beginPath(); ctx.arc(x, top + headR * 0.85, headR * 1.02, Math.PI * 1.05, Math.PI * 2.0); ctx.fill();
+
+  // punching arm
+  const punch = S.heroPunch > 0 ? (1 - S.heroPunch / 0.22) : 0;
+  const reach = S.heroPunch > 0 ? Math.sin(punch * Math.PI) * hh * 0.5 : 0;
+  ctx.strokeStyle = '#e8c9a0';
+  ctx.lineWidth = 11 * U;
+  ctx.beginPath();
+  ctx.moveTo(x + hh * 0.10, top + headR * 2.4);
+  ctx.lineTo(x + hh * 0.16 + reach, top + headR * 2.4 + (S.heroPunchSide ? 10 * U : 0));
+  ctx.stroke();
+  ctx.fillStyle = S.heroPunchSide ? '#c9e8cf' : '#ffd9b8';
+  ctx.beginPath(); ctx.arc(x + hh * 0.16 + reach, top + headR * 2.4 + (S.heroPunchSide ? 10 * U : 0), 9 * U, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawZombie(z){
+  const h = z.h, x = z.x, gy = z.y;
+  const bob = Math.sin(z.bob) * 4 * U;
+  const lean = z.dead ? Math.min(1, z.deadT * 3) : 0;
+  ctx.save();
+  ctx.translate(x, gy);
+  if (z.dead){
+    ctx.globalAlpha = Math.max(0, 1 - z.deadT * 0.9);
+    ctx.rotate(lean * 0.9);
+  }
+  // shadow
+  ctx.globalAlpha *= 0.4;
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.ellipse(0, 2 * U, h * 0.26, 7 * U, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = z.dead ? Math.max(0, 1 - z.deadT * 0.9) : 1;
+
+  const body = z.flash > 0.2 ? '#ffffff' : z.tone;
+  // legs
+  ctx.strokeStyle = '#3a4a38';
+  ctx.lineWidth = 9 * U;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -h * 0.42);
+  ctx.lineTo(-8 * U + Math.sin(z.bob) * 10 * U, 0);
+  ctx.moveTo(0, -h * 0.42);
+  ctx.lineTo(8 * U - Math.sin(z.bob) * 10 * U, 0);
+  ctx.stroke();
+  // torso
+  ctx.fillStyle = body;
+  roundRect(-h * 0.14, -h * 0.72 + bob, h * 0.28, h * 0.34, 8 * U);
+  ctx.fill();
+  // arms reaching left (toward the hero)
+  ctx.strokeStyle = body;
+  ctx.lineWidth = 9 * U;
+  ctx.beginPath();
+  ctx.moveTo(-h * 0.06, -h * 0.66 + bob);
+  ctx.lineTo(-h * 0.34, -h * 0.60 + bob + Math.sin(z.bob * 1.3) * 5 * U);
+  ctx.moveTo(-h * 0.06, -h * 0.62 + bob);
+  ctx.lineTo(-h * 0.30, -h * 0.50 + bob + Math.cos(z.bob * 1.3) * 5 * U);
+  ctx.stroke();
+  // head
+  ctx.fillStyle = z.flash > 0.2 ? '#ffffff' : '#8fbf88';
+  ctx.beginPath(); ctx.arc(0, -h * 0.80 + bob, h * 0.115, 0, Math.PI * 2); ctx.fill();
+  // eyes
+  ctx.fillStyle = '#20140f';
+  ctx.beginPath(); ctx.arc(-h * 0.045, -h * 0.81 + bob, h * 0.016, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(h * 0.005, -h * 0.81 + bob, h * 0.016, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawEffects(dt){
+  for (let i = S.parts.length - 1; i >= 0; i--){
+    const p = S.parts[i];
+    p.vy += H * 1.8 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0){ S.parts.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(0, p.life * 1.6);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  for (let i = S.hits.length - 1; i >= 0; i--){
+    const h = S.hits[i];
+    h.t += dt;
+    if (h.t > 0.3){ S.hits.splice(i, 1); continue; }
+    const k = h.t / 0.3;
+    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = h.big ? '#ffd166' : '#7ee787';
+    ctx.lineWidth = (h.big ? 6 : 4) * U * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(h.x, h.y, (h.big ? 60 : 44) * U * k, 0, Math.PI * 2); ctx.stroke();
+    // impact spikes
+    for (let a = 0; a < 6; a++){
+      const ang = (a / 6) * Math.PI * 2 + k;
+      const r0 = 10 * U, r1 = (h.big ? 54 : 38) * U * k;
+      ctx.beginPath();
+      ctx.moveTo(h.x + Math.cos(ang) * r0, h.y + Math.sin(ang) * r0);
+      ctx.lineTo(h.x + Math.cos(ang) * r1, h.y + Math.sin(ang) * r1);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  for (let i = S.pops.length - 1; i >= 0; i--){
+    const p = S.pops[i];
+    p.t += dt;
+    if (p.t > 0.8){ S.pops.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - p.t / 0.8;
+    ctx.fillStyle = p.color;
+    ctx.font = '800 ' + Math.round(24 * U) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.direction = 'ltr';
+    ctx.fillText(p.text, p.x, p.y - p.t * 70 * U);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCursor(){
+  const c = S.cursor;
+  if (!c.has) return;
+  const age = performance.now() - c.seen;
+  const fade = age > GRACE_MS ? Math.max(0, 1 - (age - GRACE_MS) / 260) : 1;
+  if (fade <= 0) return;
+
+  const tr = S.trail.filter(p => performance.now() - p.t < 220);
+  if (tr.length > 1){
+    ctx.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++){
+      for (let i = 1; i < tr.length; i++){
+        const a = tr[i - 1], b = tr[i];
+        const f = i / tr.length;
+        ctx.globalAlpha = fade * (pass ? 0.18 : 0.65) * f;
+        ctx.strokeStyle = pass ? '#7ee787' : '#ffffff';
+        ctx.lineWidth = (pass ? 15 : 5) * U * f;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const fist = S.current === 'fist' || S.mode !== 'hands';
+  const rr = (fist ? 13 : 16) * U;
+  ctx.globalAlpha = fade;
+  const grd = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rr * 1.9);
+  grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grd.addColorStop(0.45, fist ? 'rgba(255,190,140,0.55)' : 'rgba(150,255,180,0.5)');
+  grd.addColorStop(1, 'rgba(120,255,150,0)');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(c.x, c.y, rr * 1.9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.arc(c.x, c.y, 5 * U, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawSkeleton(){
+  if (!skeleton || S.mode !== 'hands') return;
+  const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+                [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+  ctx.save();
+  ctx.strokeStyle = 'rgba(200,255,215,0.35)';
+  ctx.lineWidth = 2 * U;
+  for (const [a, b] of CONN){
+    const p = skeleton[a], q = skeleton[b];
+    if (!p || !q) continue;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------- loop ---------- */
+let prev = performance.now();
+let lastComboShown = -1;
+
+function frame(now){
+  const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+  prev = now;
+
+  if (S.phase === 'playing'){
+    S.t += dt;
+    if (S.mode === 'hands') detectHands(now);
+    S.scroll += dt * 150 * U;
+
+    if (S.comboTimer > 0){ S.comboTimer -= dt; if (S.comboTimer <= 0) S.combo = 1; }
+    if (S.combo !== lastComboShown){
+      lastComboShown = S.combo;
+      comboEl.textContent = S.combo > 1 ? 'x' + S.combo + ' كومبو' : '';
+      comboEl.classList.toggle('on', S.combo > 1);
+    }
+
+    paintChips(S.mode === 'hands' ? (S.current === 'palm' ? 'palm' : (S.current === 'fist' ? 'fist' : null)) : 'fist');
+
+    if (S.mode === 'hands' && S.trackerReady){
+      const age = performance.now() - S.cursor.seen;
+      if (age < 200) setCast(S.current === 'palm' ? 'كف — زقّهم' : 'قبضة — اضرب', true);
+      else if (age < 1400) setCast('حرّك إيدك بسرعة على الزومبي', false);
+      else setCast('قرب إيدك من الكاميرا', false);
+    }
+
+    if (S.heroPunch > 0) S.heroPunch = Math.max(0, S.heroPunch - dt);
+
+    // spawn pacing: nothing before the camera is actually tracking
+    const ready = S.mode === 'demo' || S.mode === 'pointer' || S.trackerReady;
+    if (ready){
+      S.spawnAcc += dt;
+      const interval = Math.max(0.85, 2.2 - S.wave * 0.16);
+      if (S.spawnAcc > interval && S.zombies.filter(z => !z.dead).length < 5){
+        S.spawnAcc = 0;
+        spawnZombie();
+      }
+    }
+
+    if (S.mode === 'demo' && S.t > S.demoNext){
+      S.demoNext = S.t + 1.1;
+      const live = S.zombies.filter(z => !z.dead);
+      const target = live.find(z => z.x < W * 0.85);
+      if (target){
+        S.cursor.has = false;
+        onCursorMove(target.x - 90 * U, target.y - target.h * 0.55, now - 40, 'fist');
+        onCursorMove(target.x + 90 * U, target.y - target.h * 0.55, now, 'fist');
+      }
+    }
+
+    // world update
+    for (let i = S.zombies.length - 1; i >= 0; i--){
+      const z = S.zombies[i];
+      if (z.dead){
+        z.deadT += dt;
+        if (z.deadT > 1.4) S.zombies.splice(i, 1);
+        continue;
+      }
+      z.bob += dt * z.bobSpeed;
+      z.x -= z.speed * dt;
+      if (z.hitT > 0) z.hitT -= dt;
+      if (z.flash > 0) z.flash -= dt * 4;
+
+      if (z.x < heroX() + 46 * U){
+        S.zombies.splice(i, 1);
+        S.lives--;
+        livesEl.textContent = '❤'.repeat(Math.max(0, S.lives)) || '—';
+        S.hurt = 1; S.shake = 22 * U;
+        beep(110, 0.3, 'sawtooth', 0.11, 60);
+        if (navigator.vibrate) { try { navigator.vibrate([40, 50, 40]); } catch (e) {} }
+        if (S.lives <= 0){ endGame(); }
+      }
+    }
+
+    drawSky();
+    drawCity(0.35);
+    drawCity(0.9);
+    drawRoad();
+    ctx.save();
+    if (S.shake > 0.3){
+      ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+      S.shake *= 0.88;
+    }
+    drawHero();
+    for (const z of S.zombies) drawZombie(z);
+    drawEffects(dt);
+    drawSkeleton();
+    drawCursor();
+    ctx.restore();
+
+    if (S.hurt > 0.002){
+      ctx.fillStyle = 'rgba(255,50,60,' + (S.hurt * 0.3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      S.hurt *= 0.9;
+    }
+  } else {
+    drawSky();
+    drawCity(0.35);
+    drawCity(0.9);
+    drawRoad();
+    drawHero();
+    for (const z of S.zombies) drawZombie(z);
+    drawEffects(dt);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.__zm = { S, spawnZombie, swing, onCursorMove, begin, classify, MOVES };
+
+setCast(DEMO ? 'وضع تجربة' : 'ارفع إيدك', false);
+if (DEMO) begin();
+</script>
+</body>
+</html>
