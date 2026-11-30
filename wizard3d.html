@@ -62,6 +62,19 @@
     border:1px solid rgba(255,255,255,.16); font-family:inherit; color:#fff; font-size:12px; line-height:1.45; }
   .card b{ display:block; font-size:22px; margin-bottom:6px; }
   .card:active{ transform:translateY(1px); }
+  .topbar{ position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:8px; z-index:9; }
+  .tbtn{ pointer-events:auto; background:rgba(10,14,22,.72); border:1px solid rgba(255,255,255,.18); color:#fff;
+    border-radius:11px; padding:8px 12px; font-family:inherit; font-size:12.5px; backdrop-filter:blur(6px); }
+  .tbtn:active{ transform:translateY(1px); }
+  @media (orientation:landscape) and (min-height:360px){
+    .hearts{ font-size:26px; }
+    .scorebox b{ font-size:28px; }
+    .wave{ font-size:14px; padding:7px 18px; }
+    .spell{ min-width:104px; font-size:13px; padding:9px 11px; }
+    .spell b{ font-size:19px; }
+    .chip{ font-size:14px; }
+    #cross{ width:76px; height:76px; margin:-38px 0 0 -38px; }
+  }
   #status{ position:fixed; bottom:calc(92px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); font-size:11px; opacity:.5; z-index:6; pointer-events:none; }
 </style>
 </head>
@@ -76,6 +89,10 @@
   </div>
   <div class="wave" id="wave">الموجة 1</div>
   <div class="spells" id="spells"></div>
+</div>
+<div class="topbar">
+  <button class="tbtn" id="fsBtn">⛶ ملء الشاشة</button>
+  <button class="tbtn" id="camBtn">🎥 الكاميرا</button>
 </div>
 <div id="cross"><div class="ring"></div><div class="dot"></div></div>
 <div class="combo" id="combo"></div>
@@ -741,14 +758,35 @@ const sfx = {
 };
 
 /* ============================ camera + hand tracking (picture never drawn) ============================ */
+const cams = { list: [], idx: 0 };
+
+async function listCams(){
+  try {
+    const ds = await navigator.mediaDevices.enumerateDevices();
+    cams.list = ds.filter(d => d.kind === 'videoinput');
+    const btn = document.getElementById('camBtn');
+    if (btn){
+      if (cams.list.length <= 1){ btn.style.display = 'none'; }
+      else { btn.style.display = ''; btn.textContent = '🎥 ' + (cams.idx + 1) + '/' + cams.list.length; }
+    }
+  } catch (e) {}
+}
+
 async function startCamera(){
   if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
+  const dev = cams.list[cams.idx];
+  const base = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+  const withDev = dev ? Object.assign({ deviceId: { exact: dev.deviceId } }, base) : base;
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: withDev, audio: false });
   } catch (e) {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    } catch (e2) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
   }
   video.srcObject = stream;
   await new Promise(res => { if (video.readyState >= 2) return res(); video.onloadeddata = () => res(); setTimeout(res, 4000); });
@@ -1236,6 +1274,29 @@ function gameOver(){
   el.over.classList.remove('hide');
 }
 
+function toggleFullscreen(){
+  const d = document;
+  if (!d.fullscreenElement && !d.webkitFullscreenElement){
+    const el2 = d.documentElement;
+    const req = el2.requestFullscreen || el2.webkitRequestFullscreen;
+    if (req) req.call(el2).catch(() => {});
+  } else {
+    const exit = d.exitFullscreen || d.webkitExitFullscreen;
+    if (exit) exit.call(d);
+  }
+}
+document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
+
+document.getElementById('camBtn').addEventListener('click', async () => {
+  if (cams.list.length < 2) return;
+  cams.idx = (cams.idx + 1) % cams.list.length;
+  const btn = document.getElementById('camBtn');
+  btn.textContent = '🎥 ' + (cams.idx + 1) + '/' + cams.list.length;
+  try { if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop()); } catch (e) {}
+  video.srcObject = null;
+  try { await startCamera(); } catch (e) {}
+});
+
 document.getElementById('pickIce').addEventListener('click', () => selectElement('ice'));
 document.getElementById('pickFire').addEventListener('click', () => selectElement('fire'));
 document.getElementById('startBtn').addEventListener('click', begin);
@@ -1335,6 +1396,8 @@ addEventListener('resize', () => {
 /* ============================ boot ============================ */
 initThree();
 initParticles();
+if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listCams();
+
 loadAsset('mage').then(() => {
   buildWizard();
   return loadAsset('minion');
