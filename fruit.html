@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0a0a12" />
+<title>قطّع الفاكهة — لعبة بالإيد قدام الكاميرا</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='%23ff6b6b'/%3E%3C/svg%3E" />
+<style>
+  :root{ --bg:#0a0a12; --fg:#fff4f0; --dim:#b7a8b0; --accent:#ff8f5e; --accent2:#5ee7ff; --green:#7ee787; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  #c{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+  #v{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;top:0;left:0}
+
+  .hud{position:fixed;top:0;left:0;right:0;direction:ltr;display:flex;align-items:flex-start;
+    justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 0;
+    pointer-events:none;font-variant-numeric:tabular-nums;z-index:5}
+  .hud .score{font-size:clamp(22px,4.6vw,34px);font-weight:800;text-shadow:0 2px 16px rgba(0,0,0,.85)}
+  .hud .score small{display:block;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.06em}
+  .hud .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .hud .lives{font-size:20px;letter-spacing:2px;line-height:1}
+  .hud .wave{font-size:12px;color:var(--dim);font-weight:700}
+
+  .bottom{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;
+    display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;padding:0 8px}
+  .now{display:inline-block;min-width:150px;padding:7px 16px;border-radius:99px;
+    background:rgba(20,12,18,.72);border:1px solid rgba(255,255,255,.14);font-size:13.5px;font-weight:800;
+    color:var(--dim);backdrop-filter:blur(8px);transition:color .15s,border-color .15s;text-align:center}
+  .now.hot{color:#fff;border-color:rgba(255,143,94,.8);box-shadow:0 0 26px rgba(255,143,94,.35)}
+  .guide{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:98vw}
+  .g{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;
+    background:rgba(20,12,18,.7);border:1px solid rgba(255,255,255,.12);
+    font-size:11.5px;font-weight:700;color:var(--dim);backdrop-filter:blur(8px)}
+  .g .ic{font-size:16px;line-height:1}
+  .g.warn{color:#ffd0d0;border-color:rgba(255,90,90,.35)}
+  @media (max-width:400px){ .g{font-size:10.5px;padding:4px 7px} .g .ic{font-size:14px} }
+
+  .combo{position:fixed;top:calc(84px + env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:5;
+    font-size:clamp(16px,3.4vw,24px);font-weight:900;color:var(--accent);opacity:0;transform:scale(.9);
+    transition:opacity .16s,transform .16s;pointer-events:none;text-shadow:0 0 22px rgba(255,143,94,.6)}
+  .combo.on{opacity:1;transform:scale(1)}
+
+  .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:radial-gradient(120% 90% at 50% 0%,rgba(255,143,94,.14),transparent 60%),rgba(8,5,10,.85);
+    backdrop-filter:blur(10px);overflow:auto}
+  .screen.hidden{display:none}
+  .card{width:min(600px,100%);background:linear-gradient(180deg,rgba(42,24,30,.96),rgba(16,10,16,.97));
+    border:1px solid rgba(255,255,255,.10);border-radius:22px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.65);text-align:right}
+  .kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:800;margin-bottom:8px}
+  h1{margin:0 0 4px;font-size:clamp(28px,7vw,40px);line-height:1.1}
+  .en{font-size:11px;color:var(--dim);letter-spacing:.18em;margin-bottom:14px;direction:ltr;text-align:right}
+  .lead{margin:0 0 14px;font-size:14.5px;line-height:1.7;color:#e8d8dc}
+  .spells{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 18px}
+  .spell{display:flex;align-items:center;gap:8px;padding:10px 10px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+  .spell .ic{font-size:22px;line-height:1}
+  .spell .tx b{display:block;font-size:12.5px}
+  .spell .tx span{font-size:11px;color:var(--dim)}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px 18px;font-size:17px;font-weight:800;
+    color:#2a0b04;background:linear-gradient(135deg,#ffe0a3,#ff8f5e 45%,#ff5d7e);
+    box-shadow:0 12px 34px rgba(255,143,94,.3);cursor:pointer;font-family:inherit}
+  .btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(255,255,255,.18);box-shadow:none;margin-top:10px}
+  .hint{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;min-height:18px}
+  .big{font-size:clamp(44px,11vw,60px);font-weight:900;line-height:1;margin:6px 0;color:#fff;text-shadow:0 0 40px rgba(255,143,94,.4)}
+  .statline{display:flex;gap:18px;color:var(--dim);font-size:13px;margin-bottom:16px}
+  .statline b{color:var(--fg)}
+  @media (max-width:420px){ .card{padding:20px 16px} .spells{grid-template-columns:1fr} .lead{font-size:13.5px} }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted autoplay></video>
+
+<div class="hud">
+  <div class="score"><span id="score">0</span><small>نقاط</small></div>
+  <div class="right"><div class="lives" id="lives">❤❤❤</div><div class="wave" id="wave">الموجة 1</div></div>
+</div>
+<div class="combo" id="comboEl"></div>
+<div class="bottom">
+  <span class="now" id="nowCast">ارفع إيدك</span>
+  <div class="guide">
+    <div class="g"><span class="ic">✋</span><span>مرّر إيدك بسرعة على الفاكهة</span></div>
+    <div class="g warn"><span class="ic">💣</span><span>القنبلة متقطعهاش</span></div>
+  </div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <div class="kicker">نموذج تالت · حركة الإيد</div>
+    <h1>قطّع الفاكهة</h1>
+    <div class="en">FRUIT SLICE</div>
+    <p class="lead">الفاكهة بتطير من تحت لفوق. مرّر إيدك بسرعة عليها قدام الكاميرا، وهي هتتقطع نصين وانت تكسب نقاط. خلي بالك من القنابل.</p>
+    <div class="spells">
+      <div class="spell"><div class="ic">✋</div><div class="tx"><b>مرّر بسرعة</b><span>الحركة هي السكينة</span></div></div>
+      <div class="spell"><div class="ic">🍉</div><div class="tx"><b>فاكهة</b><span>نقاط وكومبو</span></div></div>
+      <div class="spell"><div class="ic">💣</div><div class="tx"><b>قنبلة</b><span>تخسر قلب</span></div></div>
+    </div>
+    <button class="btn" id="startBtn" type="button">ابدأ</button>
+    <div class="hint">٣ قلوب بس: الفاكهة اللي تفوتك من غير ما تقطعها تخسرك قلب، والقنبلة كمان. مفيش كاميرا؟ اسحب بإيدك على الشاشة بالماوس أو بالصباع.</div>
+  </div>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <div class="card">
+    <div class="kicker">خلصت القلوب</div>
+    <h1 id="endTitle">محاولة حلوة</h1>
+    <div class="big" id="endScore">0</div>
+    <div class="statline"><span>أعلى موجة: <b id="endWave">1</b></span><span>أطول كومبو: <b id="endCombo">x1</b></span></div>
+    <button class="btn" id="againBtn" type="button">العب تاني</button>
+    <button class="btn ghost" id="backBtn" type="button">الشاشة الأولى</button>
+  </div>
+</div>
+
+<script type="module">
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false });
+const video = document.getElementById('v');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const waveEl = document.getElementById('wave');
+const comboEl = document.getElementById('comboEl');
+const nowCast = document.getElementById('nowCast');
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.has('demo');
+
+let W = 0, H = 0, DPR = 1, U = 1, bgGrad = null;
+function resize(){
+  DPR = Math.min(1.6, window.devicePixelRatio || 1);
+  W = Math.max(1, Math.floor(innerWidth * DPR));
+  H = Math.max(1, Math.floor(innerHeight * DPR));
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  U = Math.min(W, H) / 700;
+  bgGrad = ctx.createRadialGradient(W / 2, H * 0.18, 0, W / 2, H * 0.3, Math.max(W, H) * 0.85);
+  bgGrad.addColorStop(0, 'rgba(96,44,34,0.55)');
+  bgGrad.addColorStop(1, 'rgba(8,5,10,0.96)');
+}
+addEventListener('resize', resize, { passive: true });
+resize();
+
+/* ---------- fruit definitions ---------- */
+const KINDS = [
+  { name: 'watermelon', rind: '#2f7d3a', flesh: '#ff4d6d', seed: '#3a1020', leaf: false, juice: '#ff4d6d' },
+  { name: 'orange',     rind: '#f0871c', flesh: '#ffb04a', seed: '#d9832a', leaf: true,  juice: '#ffa53d' },
+  { name: 'lemon',      rind: '#e6c520', flesh: '#fff6a8', seed: '#cfae12', leaf: true,  juice: '#ffe066' },
+  { name: 'apple',      rind: '#d63b3b', flesh: '#ffe6d6', seed: '#8a4b2a', leaf: true,  juice: '#ff5c5c' },
+  { name: 'grape',      rind: '#7a3fb0', flesh: '#c58cf0', seed: '#4a2270', leaf: true,  juice: '#b06cf0' },
+  { name: 'kiwi',       rind: '#6d9b3a', flesh: '#a8d94a', seed: '#20300f', leaf: false, juice: '#9bd94a' }
+];
+
+const S = {
+  phase: 'idle',
+  mode: 'pointer',
+  score: 0, bestCombo: 1, combo: 1, comboTimer: 0,
+  lives: 3, wave: 1, sliced: 0, missed: 0,
+  t: 0, spawnAcc: 0,
+  fruits: [], halves: [], parts: [], rings: [], pops: [],
+  cursor: { x: 0, y: 0, px: 0, py: 0, pt: 0, seen: 0, has: false },
+  trail: [],
+  cameraReady: false, trackerReady: false,
+  shake: 0, hurt: 0, flash: 0,
+  demoNext: 0
+};
+
+/* ---------- drawn fruit sprites (pre-rendered once) ---------- */
+const N = 220;
+
+function shade(hex, k){
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.round(((n >> 16) & 255) * k));
+  const g = Math.min(255, Math.round(((n >> 8) & 255) * k));
+  const b = Math.min(255, Math.round((n & 255) * k));
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+
+function drawLeaf(g, r, kind){
+  if (!kind.leaf) return;
+  g.save();
+  g.strokeStyle = '#5a3b22';
+  g.lineWidth = r * 0.09;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(0, -r * 0.92);
+  g.lineTo(r * 0.06, -r * 1.22);
+  g.stroke();
+  g.fillStyle = '#3f8f3a';
+  g.beginPath();
+  g.ellipse(r * 0.26, -r * 1.18, r * 0.28, r * 0.13, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+function paintWhole(g, kind, r){
+  const grd = g.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.08, 0, 0, r * 1.05);
+  grd.addColorStop(0, shade(kind.rind, 1.45));
+  grd.addColorStop(0.55, kind.rind);
+  grd.addColorStop(1, shade(kind.rind, 0.62));
+  g.fillStyle = grd;
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+
+  // sheen
+  g.globalAlpha = 0.32;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(-r * 0.33, -r * 0.4, r * 0.26, r * 0.15, -0.7, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
+
+  // rim shadow
+  g.strokeStyle = 'rgba(0,0,0,0.28)';
+  g.lineWidth = r * 0.07;
+  g.beginPath(); g.arc(0, 0, r * 0.96, 0.25 * Math.PI, 1.05 * Math.PI); g.stroke();
+
+  if (kind.name !== 'watermelon'){
+    g.globalAlpha = 0.16;
+    g.fillStyle = shade(kind.rind, 0.55);
+    for (let i = 0; i < 26; i++){
+      const a = Math.random() * Math.PI * 2;
+      const rr = Math.sqrt(Math.random()) * r * 0.86;
+      g.beginPath();
+      g.arc(Math.cos(a) * rr, Math.sin(a) * rr, r * 0.035, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  if (kind.name === 'watermelon'){
+    g.strokeStyle = 'rgba(10,40,14,0.55)';
+    g.lineWidth = r * 0.1;
+    for (let i = -1; i <= 1; i++){
+      g.beginPath();
+      g.moveTo(i * r * 0.42, -r * 0.92);
+      g.quadraticCurveTo(i * r * 0.62, 0, i * r * 0.42, r * 0.92);
+      g.stroke();
+    }
+  }
+  drawLeaf(g, r, kind);
+}
+
+function paintCutFace(g, kind, r){
+  // flesh disc
+  const grd = g.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.86);
+  grd.addColorStop(0, shade(kind.flesh, 1.18));
+  grd.addColorStop(1, kind.flesh);
+  g.fillStyle = grd;
+  g.beginPath(); g.arc(0, 0, r * 0.84, 0, Math.PI * 2); g.fill();
+
+  // rind ring
+  g.strokeStyle = kind.rind;
+  g.lineWidth = r * 0.17;
+  g.beginPath(); g.arc(0, 0, r * 0.92, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = shade(kind.rind, 1.35);
+  g.lineWidth = r * 0.05;
+  g.beginPath(); g.arc(0, 0, r * 0.83, 0, Math.PI * 2); g.stroke();
+
+  // seeds
+  g.fillStyle = kind.seed;
+  const seeds = kind.name === 'kiwi' ? 14 : 7;
+  for (let i = 0; i < seeds; i++){
+    const a = (i / seeds) * Math.PI * 2 + 0.4;
+    const rr = kind.name === 'kiwi' ? r * 0.45 : r * (0.34 + (i % 3) * 0.14);
+    g.save();
+    g.translate(Math.cos(a) * rr, Math.sin(a) * rr);
+    g.rotate(a);
+    g.beginPath();
+    g.ellipse(0, 0, r * 0.055, r * 0.028, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  // wet sheen on the cut
+  g.globalAlpha = 0.18;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(-r * 0.2, -r * 0.28, r * 0.3, r * 0.16, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
+}
+
+const spriteCache = new Map();
+function spriteFor(kind){
+  let s = spriteCache.get(kind.name);
+  if (s) return s;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.translate(N / 2, N / 2);
+  paintWhole(g, kind, N * 0.40);
+  s = { cv, N };
+  spriteCache.set(kind.name, s);
+  return s;
+}
+
+const halfCache = new Map();
+function halfFor(kind, side){
+  const key = kind.name + side;
+  let h = halfCache.get(key);
+  if (h) return h;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.translate(N / 2, N / 2);
+  g.save();
+  g.beginPath();
+  if (side === 'l') g.rect(-N, -N, N, N * 2);
+  else g.rect(0, -N, N, N * 2);
+  g.clip();
+  paintCutFace(g, kind, N * 0.40);
+  g.restore();
+  h = { cv, N };
+  halfCache.set(key, h);
+  return h;
+}
+
+const bombSprite = (() => {
+  let s = null;
+  return () => {
+    if (s) return s;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const g = cv.getContext('2d');
+    g.translate(N / 2, N / 2);
+    const r = N * 0.38;
+    const grd = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r * 1.05);
+    grd.addColorStop(0, '#6b6b78');
+    grd.addColorStop(0.5, '#2b2b36');
+    grd.addColorStop(1, '#0e0e14');
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 0.5;
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(-r * 0.34, -r * 0.4, r * 0.24, r * 0.12, -0.7, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+    // cap + fuse
+    g.fillStyle = '#8a8a99';
+    g.fillRect(-r * 0.18, -r * 1.1, r * 0.36, r * 0.24);
+    g.strokeStyle = '#c9a06a';
+    g.lineWidth = r * 0.1;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, -r * 1.08);
+    g.quadraticCurveTo(r * 0.42, -r * 1.35, r * 0.3, -r * 1.6);
+    g.stroke();
+    s = { cv, N };
+    return s;
+  };
+})();
+
+/* ---------- audio ---------- */
+let AC = null;
+function audioCtx(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function beep(freq, dur, type = 'triangle', vol = 0.09, slideTo){
+  const ac = audioCtx(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, ac.currentTime);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur + 0.03);
+}
+
+/* ---------- camera + tracking ---------- */
+async function startCamera(){
+  if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false
+    });
+  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+  video.srcObject = stream;
+  await new Promise((res) => {
+    if (video.readyState >= 2) return res();
+    video.onloadeddata = () => res();
+    setTimeout(res, 4000);
+  });
+  try { await video.play(); } catch (e) {}
+  S.cameraReady = video.videoWidth > 0;
+  return S.cameraReady;
+}
+
+let landmarker = null, lastVideoTime = -1, lastDetectAt = 0;
+
+async function initTracker(){
+  const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = {
+    baseOptions: {
+      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+      delegate: 'GPU'
+    },
+    runningMode: 'VIDEO',
+    numHands: 1,
+    minHandDetectionConfidence: 0.5,
+    minHandPresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  };
+  try {
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  } catch (e) {
+    opts.baseOptions.delegate = 'CPU';
+    landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts);
+  }
+  S.trackerReady = !!landmarker;
+  return S.trackerReady;
+}
+
+function mapPoint(nx, ny){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const scale = Math.max(W / vw, H / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (W - dw) / 2, oy = (H - dh) / 2;
+  return { x: ox + (1 - nx) * dw, y: oy + ny * dh };
+}
+
+let skeleton = null;
+
+function detectHands(now){
+  if (!landmarker || !video.videoWidth) return;
+  if (video.currentTime === lastVideoTime) return;
+  if (now - lastDetectAt < 28) return;
+  lastDetectAt = now; lastVideoTime = video.currentTime;
+  let res = null;
+  try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  const hands = (res && res.landmarks) || [];
+  if (!hands.length){ skeleton = null; return; }
+  const lm = hands[0];
+  skeleton = lm.map(p => mapPoint(p.x, p.y));
+  const tip = mapPoint(lm[8].x, lm[8].y);
+  onCursorMove(tip.x, tip.y, now);
+}
+
+/* ---------- cursor + slicing ---------- */
+const GRACE_MS = 420;
+
+function onCursorMove(x, y, now){
+  const c = S.cursor;
+  if (!c.has){
+    c.x = c.px = x; c.y = c.py = y; c.pt = now; c.seen = now; c.has = true;
+    return;
+  }
+  // light smoothing so the trail reads as one stroke, not jitter
+  const sx = c.x + (x - c.x) * 0.75;
+  const sy = c.y + (y - c.y) * 0.75;
+  const dt = Math.max(0.008, (now - c.pt) / 1000);
+  const seg = Math.hypot(sx - c.x, sy - c.y);
+  c.px = c.x; c.py = c.y;
+  c.x = sx; c.y = sy;
+  c.pt = now; c.seen = now;
+
+  S.trail.push({ x: sx, y: sy, t: now });
+  if (S.trail.length > 22) S.trail.shift();
+
+  if (S.phase !== 'playing') return;
+  const speed = seg / dt;
+  if (speed < 520 * U) return;
+  sliceAlong(c.px, c.py, sx, sy);
+}
+
+function segDist(x0, y0, x1, y1, cx, cy){
+  const dx = x1 - x0, dy = y1 - y0;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 ? ((cx - x0) * dx + (cy - y0) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(cx - (x0 + t * dx), cy - (y0 + t * dy));
+}
+
+function sliceAlong(x0, y0, x1, y1){
+  const ang = Math.atan2(y1 - y0, x1 - x0);
+  let hitAny = false;
+  for (let i = S.fruits.length - 1; i >= 0; i--){
+    const f = S.fruits[i];
+    if (segDist(x0, y0, x1, y1, f.x, f.y) > f.r) continue;
+    S.fruits.splice(i, 1);
+    if (f.bomb) hitBomb(f);
+    else { hitFruit(f, ang); hitAny = true; }
+  }
+  if (hitAny) beep(880, 0.07, 'square', 0.05, 1500);
+}
+
+function hitFruit(f, ang){
+  const now = S.t;
+  if (now - f.slicedAt < 0.5) {}
+  S.combo = (S.t - S.lastSlice < 0.55) ? Math.min(9, S.combo + 1) : 1;
+  S.lastSlice = S.t;
+  if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+  const pts = 10 * S.combo;
+  S.score += pts;
+  S.sliced++;
+  scoreEl.textContent = S.score;
+  S.comboTimer = 1.4;
+
+  S.pops.push({ x: f.x, y: f.y, text: '+' + pts, t: 0, color: S.combo > 1 ? '#ffd166' : '#ffffff' });
+  burst(f.x, f.y, f.juice, 12);
+  S.rings.push({ x: f.x, y: f.y, r: f.r * 0.6, max: f.r * 2.6, t: 0, color: f.juice });
+
+  // two halves flying apart, perpendicular to the cut
+  const nx = Math.cos(ang + Math.PI / 2), ny = Math.sin(ang + Math.PI / 2);
+  const push = (150 + Math.random() * 90) * U;
+  for (const side of ['l', 'r']){
+    const sgn = side === 'l' ? -1 : 1;
+    S.halves.push({
+      kind: f.kind, side,
+      x: f.x, y: f.y,
+      vx: f.vx * 0.55 + nx * push * sgn,
+      vy: f.vy * 0.35 + ny * push * sgn - 60 * U,
+      rot: f.rot, vrot: (sgn * (2.2 + Math.random() * 2)),
+      r: f.r, life: 1.6
+    });
+  }
+  const wave = 1 + Math.floor(S.score / 180);
+  if (wave !== S.wave){ S.wave = wave; waveEl.textContent = 'الموجة ' + wave; }
+}
+
+function hitBomb(f){
+  S.lives--;
+  livesEl.textContent = '❤'.repeat(Math.max(0, S.lives)) || '—';
+  S.combo = 1; S.comboTimer = 0;
+  S.shake = 26 * U; S.hurt = 1;
+  burst(f.x, f.y, '#ff9a3d', 26);
+  S.rings.push({ x: f.x, y: f.y, r: f.r * 0.5, max: f.r * 4, t: 0, color: '#ff6b3d' });
+  S.pops.push({ x: f.x, y: f.y, text: '💥', t: 0, color: '#ff8f5e' });
+  beep(150, 0.35, 'sawtooth', 0.12, 60);
+  if (S.lives <= 0) endGame();
+}
+
+function burst(x, y, color, count){
+  for (let i = 0; i < count; i++){
+    const a = Math.random() * Math.PI * 2, sp = (80 + Math.random() * 320) * U;
+    S.parts.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60 * U,
+      r: (2 + Math.random() * 5) * U, color, life: 0.5 + Math.random() * 0.5, t: 0
+    });
+  }
+}
+
+/* ---------- spawning ---------- */
+function bottomLine(){ return H - Math.max(96 * U, H * 0.12); }
+
+function spawnOne(forceKind){
+  const bombChance = Math.min(0.24, 0.08 + S.wave * 0.015);
+  const bomb = forceKind === 'bomb' ? true : (forceKind ? false : Math.random() < bombChance);
+  const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
+
+  // big fruit, with a spread of sizes
+  const r = (66 + Math.random() * 16) * U;
+
+  // each fruit gets its own gravity, so some arc slow and floaty, others whip across fast
+  const waveSpeed = 1 + (S.wave - 1) * 0.07;
+  const g = H * (0.85 + Math.random() * 1.35) * waveSpeed;
+  const apex = H * (0.52 + Math.random() * 0.34);
+  const vy = -Math.sqrt(2 * g * apex);
+  const flight = (2 * Math.abs(vy)) / g;
+  let x = W * (0.12 + Math.random() * 0.76);
+  let bestGap = -1;
+  for (let tries = 0; tries < 6; tries++){
+    const cand = W * (0.12 + Math.random() * 0.76);
+    let gap = 1e9;
+    for (const f of S.fruits) gap = Math.min(gap, Math.abs(cand - f.x));
+    if (gap > bestGap){ bestGap = gap; x = cand; }
+    if (gap > r * 2.4) break;
+  }
+  const targetX = W * (0.16 + Math.random() * 0.68);
+  const vx = (targetX - x) / flight;
+
+  S.fruits.push({
+    kind: bomb ? null : kind,
+    juice: bomb ? '#ff9a3d' : kind.juice,
+    bomb, x, y: H + r, vx, vy, r, g,
+    rot: (Math.random() - 0.5) * 0.8,
+    vrot: (Math.random() - 0.5) * 1.6,
+    slicedAt: 0
+  });
+}
+
+function spawnWaveTick(dt){
+  const interval = Math.max(0.66, 1.6 - S.wave * 0.1);
+  S.spawnAcc += dt;
+  if (S.spawnAcc < interval) return;
+  S.spawnAcc = 0;
+  const n = 1 + (Math.random() < Math.min(0.45, S.wave * 0.07) ? 1 : 0);
+  for (let i = 0; i < n; i++) spawnOne();
+}
+
+/* ---------- game flow ---------- */
+function resetGame(){
+  S.score = 0; S.combo = 1; S.bestCombo = 1; S.comboTimer = 0; S.lastSlice = -9;
+  S.lives = 3; S.wave = 1; S.sliced = 0; S.missed = 0; S.t = 0; S.spawnAcc = 0;
+  S.fruits = []; S.halves = []; S.parts = []; S.rings = []; S.pops = []; S.trail = [];
+  S.shake = 0; S.hurt = 0; S.flash = 0;
+  S.cursor.has = false;
+  scoreEl.textContent = '0';
+  livesEl.textContent = '❤❤❤';
+  waveEl.textContent = 'الموجة 1';
+}
+
+function setCast(text, hot){
+  if (nowCast.textContent !== text) nowCast.textContent = text;
+  nowCast.classList.toggle('hot', !!hot);
+}
+
+async function begin(){
+  startScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  audioCtx();
+  resetGame();
+  S.phase = 'playing';
+  setCast('بجهز الكاميرا…', false);
+
+  if (DEMO){ S.mode = 'demo'; setCast('وضع تجربة', true); return; }
+
+  try {
+    const cam = await startCamera();
+    if (!cam) throw new Error('no-frames');
+    S.mode = 'hands';
+    setCast('بجهز متابعة اليد…', false);
+    const ok = await initTracker();
+    if (!ok) throw new Error('tracker');
+    setCast('حرّك إيدك بسرعة على الفاكهة', false);
+  } catch (e) {
+    S.mode = 'pointer';
+    setCast('مفيش كاميرا — اسحب بصباعك على الفاكهة', false);
+  }
+}
+
+function endGame(){
+  S.phase = 'over';
+  document.getElementById('endScore').textContent = S.score;
+  document.getElementById('endWave').textContent = S.wave;
+  document.getElementById('endCombo').textContent = 'x' + S.bestCombo;
+  document.getElementById('endTitle').textContent = S.score >= 600 ? 'سكينر محترف' : S.score >= 250 ? 'تمام كده' : 'محاولة حلوة';
+  endScreen.classList.remove('hidden');
+  setCast('خلصت', false);
+  beep(200, 0.3, 'sine', 0.08);
+}
+
+document.getElementById('startBtn').addEventListener('click', begin);
+document.getElementById('againBtn').addEventListener('click', begin);
+document.getElementById('backBtn').addEventListener('click', () => {
+  endScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  S.phase = 'idle';
+  S.fruits = []; S.halves = []; S.parts = []; S.rings = []; S.pops = []; S.trail = [];
+});
+
+/* ---------- pointer fallback ---------- */
+function toCanvas(ev){
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * DPR, y: (ev.clientY - r.top) * DPR };
+}
+canvas.addEventListener('pointermove', (ev) => {
+  if (S.mode === 'hands') return;
+  const p = toCanvas(ev);
+  onCursorMove(p.x, p.y, performance.now());
+}, { passive: true });
+canvas.addEventListener('pointerdown', (ev) => {
+  const p = toCanvas(ev);
+  S.cursor.has = false;
+  onCursorMove(p.x, p.y, performance.now());
+}, { passive: true });
+
+/* ---------- drawing ---------- */
+function drawBackground(){
+  ctx.fillStyle = '#0a0a12';
+  ctx.fillRect(0, 0, W, H);
+  if (S.cameraReady && video.videoWidth){
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    const scale = Math.max(W / video.videoWidth, H / video.videoHeight);
+    const dw = video.videoWidth * scale, dh = video.videoHeight * scale;
+    ctx.translate(W / 2, H / 2); ctx.scale(-1, 1);
+    ctx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+  } else if (bgGrad){
+    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+  }
+  const by = bottomLine();
+  ctx.strokeStyle = 'rgba(255,143,94,.20)';
+  ctx.lineWidth = 2 * U;
+  ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(W, by); ctx.stroke();
+}
+
+function drawSkeleton(){
+  if (!skeleton || S.mode !== 'hands') return;
+  const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+                [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,220,200,0.45)';
+  ctx.lineWidth = 2 * U;
+  for (const [a, b] of CONN){
+    const p = skeleton[a], q = skeleton[b];
+    if (!p || !q) continue;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,235,220,0.8)';
+  for (const p of skeleton){
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 * U, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFruits(dt){
+  for (let i = S.fruits.length - 1; i >= 0; i--){
+    const f = S.fruits[i];
+    f.vy += (f.g || H * 1.5) * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.rot += f.vrot * dt;
+
+    if (f.y - f.r > H && f.vy > 0){
+      S.fruits.splice(i, 1);
+      if (!f.bomb && S.mode !== 'demo'){
+        S.missed++;
+        S.lives--;
+        livesEl.textContent = '❤'.repeat(Math.max(0, S.lives)) || '—';
+        S.hurt = Math.max(S.hurt, 0.7);
+        beep(240, 0.12, 'sine', 0.06, 140);
+        if (S.lives <= 0){ endGame(); return; }
+      }
+      continue;
+    }
+
+    const s = f.bomb ? bombSprite() : spriteFor(f.kind);
+    const size = f.r * 2.5;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.rot);
+    if (f.bomb){
+      const pulse = 1 + Math.sin(S.t * 9) * 0.05;
+      ctx.scale(pulse, pulse);
+    }
+    ctx.drawImage(s.cv, -size / 2, -size / 2, size, size);
+    ctx.restore();
+
+    if (f.bomb){
+      // sparking fuse, drawn live
+      const sp = 1 + Math.sin(S.t * 17) * 0.35;
+      const fx = f.x + Math.cos(f.rot - 1.0) * f.r * 1.5;
+      const fy = f.y + Math.sin(f.rot - 1.0) * f.r * 1.5;
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(fx, fy, 4.5 * U * sp, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#ff7a3d';
+      ctx.beginPath(); ctx.arc(fx, fy, 10 * U * sp, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawHalves(dt){
+  for (let i = S.halves.length - 1; i >= 0; i--){
+    const h = S.halves[i];
+    h.vy += H * 1.45 * dt;
+    h.x += h.vx * dt;
+    h.y += h.vy * dt;
+    h.rot += h.vrot * dt;
+    h.life -= dt;
+    if (h.life <= 0 || h.y - h.r > H + h.r){
+      S.halves.splice(i, 1);
+      continue;
+    }
+    const sp = halfFor(h.kind, h.side);
+    const size = h.r * 2.5;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, h.life * 2);
+    ctx.translate(h.x, h.y);
+    ctx.rotate(h.rot);
+    ctx.drawImage(sp.cv, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+}
+
+function drawEffects(dt){
+  for (let i = S.parts.length - 1; i >= 0; i--){
+    const p = S.parts[i];
+    p.vy += H * 1.9 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.t += dt;
+    if (p.t > p.life){ S.parts.splice(i, 1); continue; }
+    const a = 1 - p.t / p.life;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + a * 0.7), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  for (let i = S.rings.length - 1; i >= 0; i--){
+    const r = S.rings[i];
+    r.t += dt;
+    if (r.t > 0.45){ S.rings.splice(i, 1); continue; }
+    const k = r.t / 0.45;
+    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 4 * U * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r + (r.max - r.r) * k, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  for (let i = S.pops.length - 1; i >= 0; i--){
+    const p = S.pops[i];
+    p.t += dt;
+    if (p.t > 0.8){ S.pops.splice(i, 1); continue; }
+    const a = 1 - p.t / 0.8;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    ctx.font = '800 ' + Math.round(24 * U) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.direction = 'ltr';
+    ctx.fillText(p.text, p.x, p.y - p.t * 70 * U);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCursor(){
+  const c = S.cursor;
+  if (!c.has) return;
+  const age = performance.now() - c.seen;
+  const fade = age > GRACE_MS ? Math.max(0, 1 - (age - GRACE_MS) / 260) : 1;
+  if (fade <= 0) return;
+
+  // trail
+  const tr = S.trail.filter(p => performance.now() - p.t < 240);
+  if (tr.length > 1){
+    ctx.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++){
+      for (let i = 1; i < tr.length; i++){
+        const a = tr[i - 1], b = tr[i];
+        const f = i / tr.length;
+        ctx.globalAlpha = fade * (pass ? 0.22 : 0.75) * f;
+        ctx.strokeStyle = pass ? '#ff8f5e' : '#ffffff';
+        ctx.lineWidth = (pass ? 16 : 6) * U * f;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // steady marker at the fingertip
+  const rr = 15 * U;
+  ctx.globalAlpha = fade;
+  const grd = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rr * 1.8);
+  grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grd.addColorStop(0.45, 'rgba(255,180,140,0.55)');
+  grd.addColorStop(1, 'rgba(255,140,90,0)');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(c.x, c.y, rr * 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.beginPath(); ctx.arc(c.x, c.y, 5 * U, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- loop ---------- */
+let prev = performance.now();
+let lastComboShown = -1;
+function frame(now){
+  const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+  prev = now;
+
+  if (S.phase === 'playing'){
+    S.t += dt;
+    if (S.mode === 'hands') detectHands(now);
+
+    if (S.comboTimer > 0){ S.comboTimer -= dt; if (S.comboTimer <= 0) S.combo = 1; }
+    if (S.combo !== lastComboShown){
+      lastComboShown = S.combo;
+      comboEl.textContent = S.combo > 1 ? 'x' + S.combo + ' كومبو' : '';
+      comboEl.classList.toggle('on', S.combo > 1);
+    }
+
+    if (S.mode === 'hands' && S.trackerReady){
+      const age = performance.now() - S.cursor.seen;
+      if (age < 200) setCast('قطع!', true);
+      else if (age < 1200) setCast('حرّك إيدك بسرعة على الفاكهة', false);
+      else setCast('قرب إيدك من الكاميرا', false);
+    }
+
+    if (S.mode === 'demo'){
+      if (S.t > S.demoNext){
+        S.demoNext = S.t + 0.75;
+        spawnOne();
+        const target = S.fruits.find(f => !f.bomb && f.y < H * 0.75);
+        const y = target ? target.y : H * 0.5;
+        const x = target ? target.x : W * 0.5;
+        S.cursor.has = false;
+        onCursorMove(x - 170 * U, y - 30 * U, now - 40);
+        onCursorMove(x + 170 * U, y + 30 * U, now);
+      }
+    }
+
+    spawnWaveTick(dt);
+
+    drawBackground();
+    ctx.save();
+    if (S.shake > 0.3){
+      ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+      S.shake *= 0.88;
+    }
+    drawFruits(dt);
+    if (S.phase === 'playing'){
+      drawHalves(dt);
+      drawEffects(dt);
+      drawSkeleton();
+      drawCursor();
+    }
+    ctx.restore();
+
+    if (S.hurt > 0.002){
+      ctx.fillStyle = 'rgba(255,60,60,' + (S.hurt * 0.3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      S.hurt *= 0.9;
+    }
+  } else {
+    drawBackground();
+    if (S.fruits.length || S.halves.length){ drawFruits(dt); drawHalves(dt); drawEffects(dt); }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* test hook */
+window.__fr = { S, spawnOne, onCursorMove, sliceAlong, begin, KINDS };
+
+setCast(DEMO ? 'وضع تجربة' : 'ارفع إيدك', false);
+if (DEMO) begin();
+</script>
+</body>
+</html>
