@@ -93,7 +93,8 @@
   <p class="small">الكاميرا شغالة للتتبع بس — صورتك مش بتظهر. قف على بعد مترين وخلي إيدك في الكادر.</p>
   <button class="btn" id="startBtn">ابدأ اللعب</button>
   <p class="small">من غير كاميرا؟ اضغط على الشاشة يرمي التعويذة المختارة.</p>
-  <p class="small" style="opacity:.4">الوحوش: KayKit Skeletons — CC0 (Kay Lousberg) · مبنية بنماذج glTF متحركة</p>
+  <p class="small" id="modelNote">الوحوش بتتحمّل أول مرة…</p>
+  <p class="small" style="opacity:.4">نسخة v3 · الوحوش: KayKit Skeletons — CC0 (Kay Lousberg) · مبنية بنماذج glTF متحركة</p>
 </div>
 
 <div class="screen hide" id="upgrade">
@@ -346,22 +347,62 @@ function buildShield(){
 }
 
 /* ---------- imported rigged monster (CC0, KayKit skeletons) ---------- */
-const MONSTER_URL = 'https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Minion.glb';
-const GLB = { ready: false, template: null, clips: {}, error: null };
+const V = 'v3';
+const MODEL_PATH = 'addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Minion.glb';
+const MODEL_SOURCES = [
+  'https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0@main/' + MODEL_PATH + '?v=' + V,
+  'https://raw.githack.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/' + MODEL_PATH + '?v=' + V,
+  'https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/' + MODEL_PATH + '?v=' + V,
+  'https://cdn.statically.io/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/main/' + MODEL_PATH + '?v=' + V
+];
+const GLB = { ready: false, state: 'idle', template: null, clips: {}, error: null, pct: 0, source: '', tries: [] };
+
+function setModelStatus(text){
+  el.status.textContent = text || '';
+  const note = document.getElementById('modelNote');
+  if (note && S.phase !== 'playing') note.textContent = text || '';
+}
 
 async function loadMonsterModel(){
-  try {
-    const mod = await import('three/addons/loaders/GLTFLoader.js');
-    const loader = new mod.GLTFLoader();
-    const gltf = await loader.loadAsync(MONSTER_URL);
-    gltf.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-    GLB.template = gltf.scene;
-    gltf.animations.forEach(c => { GLB.clips[c.name] = c; });
-    GLB.ready = true;
-  } catch (e) {
-    GLB.error = String((e && e.message) || e);
-    GLB.ready = false;
+  if (GLB.state === 'loading' || GLB.state === 'ready') return GLB.ready;
+  GLB.state = 'loading';
+  let mod;
+  try { mod = await import('three/addons/loaders/GLTFLoader.js'); }
+  catch (e) { GLB.state = 'failed'; GLB.error = 'loader:' + ((e && e.message) || e); setModelStatus('مش قادرين نحمّل محمّل الموديلات'); return false; }
+  const loader = new mod.GLTFLoader();
+
+  for (let i = 0; i < MODEL_SOURCES.length; i++){
+    const url = MODEL_SOURCES[i];
+    const host = url.split('/')[2];
+    try {
+      setModelStatus('بنحمّل الوحوش… 0%');
+      const gltf = await new Promise((resolve, reject) => {
+        loader.load(url, resolve, (ev) => {
+          if (ev && ev.total){
+            GLB.pct = Math.round((ev.loaded / ev.total) * 100);
+            setModelStatus('بنحمّل الوحوش… ' + GLB.pct + '%');
+          } else if (ev && ev.loaded){
+            setModelStatus('بنحمّل الوحوش… ' + Math.round(ev.loaded / 1024) + ' كيلو');
+          }
+        }, reject);
+      });
+      gltf.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+      GLB.template = gltf.scene;
+      GLB.clips = {};
+      gltf.animations.forEach(c => { GLB.clips[c.name] = c; });
+      GLB.ready = true; GLB.state = 'ready'; GLB.source = host;
+      GLB.tries.push(host + ':ok');
+      setModelStatus('الوحوش جاهزة');
+      setTimeout(() => { if (S.phase === 'playing') setModelStatus(''); }, 1600);
+      return true;
+    } catch (e) {
+      GLB.tries.push(host + ':fail');
+      GLB.error = String((e && e.message) || e);
+    }
   }
+  GLB.state = 'failed';
+  setModelStatus('مش قادرين نحمّل الوحوش المجسّمة — بنلعب بالنسخة البسيطة');
+  return false;
 }
 
 function playClip(m, name, once){
@@ -1133,7 +1174,12 @@ function update(dt, now){
 
   if (S.phase === 'playing'){
     S.spawnT -= dt;
-    if (S.spawnT <= 0 && S.monsters.length < 8){
+    const modelSettled = (GLB.state === 'ready' || GLB.state === 'failed');
+    if (!modelSettled && S.kills === 0 && S.monsters.length === 0){
+      setModelStatus(GLB.state === 'loading' ? ('بنحمّل الوحوش… ' + (GLB.pct || 0) + '%') : 'بنستنى الوحوش…');
+      S.spawnT = 0.4;
+    }
+    if (S.spawnT <= 0 && S.monsters.length < 8 && (modelSettled || S.monsters.length > 0 || S.kills > 0)){
       spawnMonster();
       S.spawnT = S.spawnGap * (0.7 + Math.random() * 0.6);
     }
@@ -1183,10 +1229,7 @@ addEventListener('resize', () => {
 /* ============================ boot ============================ */
 initThree();
 initParticles();
-loadMonsterModel().then(() => {
-  el.status.textContent = GLB.ready ? '' : 'الوحوش المجسّمة مش متاحة — بنلعب بالنسخة البسيطة';
-  if (!GLB.ready) setTimeout(() => { el.status.textContent = ''; }, 3500);
-});
+loadMonsterModel();
 selectElement('fire');
 updateHud();
 requestAnimationFrame(frame);
