@@ -905,7 +905,9 @@ function frame(now){
       }
     }
 
-    spawnWaveTick(dt);
+    // no fruit before the camera is actually tracking, otherwise the first
+    // seconds of camera warm-up count as misses
+    if (S.mode === 'demo' || S.mode === 'pointer' || S.trackerReady) spawnWaveTick(dt);
 
     drawBackground();
     ctx.save();
