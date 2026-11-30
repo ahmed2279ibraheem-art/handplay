@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#bfe9ff">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>حديقة الحروف — Magic Letter Garden</title>
 <style>
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -50,6 +52,14 @@
     font-size:13px; color:#3d5f80; z-index:6; pointer-events:none; text-align:center; line-height:1.55;
     max-width:min(92vw,620px); padding:5px 12px; border-radius:14px; background:rgba(255,255,255,.72); }
   #status:empty{ display:none; }
+  #handHint{ position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    display:flex; align-items:center; gap:10px; padding:8px 18px 8px 12px; border-radius:999px;
+    background:rgba(255,255,255,.9); box-shadow:0 6px 18px rgba(36,58,82,.14); z-index:7; pointer-events:none;
+    opacity:0; transition:opacity .35s ease; }
+  #handHint.on{ opacity:1; animation:breathe 1.8s ease-in-out infinite; }
+  #handHint svg{ width:34px; height:34px; display:block; }
+  #handHint span{ font-size:16px; font-weight:800; color:#2b4a68; white-space:nowrap; }
+  @keyframes breathe{ 0%,100%{ transform:translate(-50%,-50%) scale(1) } 50%{ transform:translate(-50%,-50%) scale(1.06) } }
   #celebrate{ position:fixed; inset:0; z-index:8; pointer-events:none; display:none; }
   @media (min-width:900px){
     .prompt{ font-size:23px; padding:12px 26px; top:calc(78px + env(safe-area-inset-top)); }
@@ -63,6 +73,9 @@
     .screen p{ font-size:18px; max-width:560px; }
     .lang{ font-size:20px; padding:16px 30px; }
     .btn{ font-size:22px; padding:18px 46px; }
+    #handHint{ padding:12px 26px 12px 16px; }
+    #handHint svg{ width:42px; height:42px; }
+    #handHint span{ font-size:20px; }
   }
 </style>
 </head>
@@ -93,6 +106,13 @@
   <div class="tray" id="tray"></div>
 </div>
 <div id="status"></div>
+<div id="handHint">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#2b4a68" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 30V14a4 4 0 0 1 8 0v14"/><path d="M30 28V11a4 4 0 0 1 8 0v17"/>
+    <path d="M38 30V16a4 4 0 0 1 8 0v16"/><path d="M46 34v-6a4 4 0 0 1 8 0v14c0 9-7 16-16 16h-6c-6 0-11-3-14-8l-8-13a4 4 0 0 1 7-4l5 7"/>
+  </g></svg>
+  <span id="handHintText">ورّيني إيدك</span>
+</div>
 
 <div class="screen" id="start">
   <h1>حديقة الحروف</h1>
@@ -104,6 +124,7 @@
   </div>
   <button class="btn" id="startBtn">يلا نلعب</button>
   <p class="small">الكاميرا شغالة للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال.</p>
+  <p class="small" id="verLine">نسخة 2</p>
 </div>
 <script>
 /* ============================================================
@@ -111,19 +132,81 @@
    Levels live in CURRICULUM below. Paste the school list there:
    each level is {kind:'word'|'numbers'|'letters', ...}.
    ============================================================ */
+const VERSION = '2';
+
+/* ============================================================
+   LEVELS — paste the school curriculum here.
+   Every level is one of:
+     { kind:'letters', letters:[...], decoys:[...], prompt:'...' }   (any order)
+     { kind:'word',    word:'...', letters:[...], decoys:[...], prompt:'...' }  (in order)
+     { kind:'numbers', sequence:[...], decoys:[...], prompt:'...' }  (in order)
+   The game loops through the list for the chosen language.
+   ============================================================ */
 const CURRICULUM = {
   ar: [
-    { kind: 'word', word: 'قطة', letters: ['ق', 'ط', 'ة'], decoys: ['ب', 'م', 'س'], prompt: 'كوّني كلمة: قطة' },
+    { kind: 'letters', letters: ['أ', 'ب', 'ت', 'ث'], decoys: ['ج', 'خ'], prompt: 'المسي الحروف' },
+    { kind: 'word', word: 'باب', letters: ['ب', 'ا', 'ب'], decoys: ['ت', 'م', 'ن'], prompt: 'كوّني كلمة: باب' },
+    { kind: 'numbers', sequence: [1, 2, 3, 4, 5], decoys: [7, 9], prompt: 'المسي الأرقام بالترتيب' },
+    { kind: 'letters', letters: ['ج', 'ح', 'خ', 'د'], decoys: ['ر', 'ز'], prompt: 'المسي الحروف' },
+    { kind: 'word', word: 'يد', letters: ['ي', 'د'], decoys: ['ب', 'ن'], prompt: 'كوّني كلمة: يد' },
+    { kind: 'letters', letters: ['ر', 'ز', 'س', 'ش'], decoys: ['ص', 'ت'], prompt: 'المسي الحروف' },
     { kind: 'word', word: 'شمس', letters: ['ش', 'م', 'س'], decoys: ['ت', 'ن', 'ر'], prompt: 'كوّني كلمة: شمس' },
-    { kind: 'numbers', sequence: [1, 2, 3], decoys: [5, 7], prompt: 'المسي الأرقام بالترتيب' },
+    { kind: 'numbers', sequence: [6, 7, 8, 9, 10], decoys: [2, 4], prompt: 'المسي الأرقام بالترتيب' },
+    { kind: 'letters', letters: ['ص', 'ض', 'ط', 'ظ'], decoys: ['ع', 'س'], prompt: 'المسي الحروف' },
+    { kind: 'word', word: 'قطة', letters: ['ق', 'ط', 'ة'], decoys: ['ب', 'م', 'س'], prompt: 'كوّني كلمة: قطة' },
+    { kind: 'letters', letters: ['ع', 'غ', 'ف', 'ق'], decoys: ['ك', 'ح'], prompt: 'المسي الحروف' },
     { kind: 'word', word: 'قمر', letters: ['ق', 'م', 'ر'], decoys: ['ح', 'د', 'ز'], prompt: 'كوّني كلمة: قمر' },
-    { kind: 'letters', letters: ['أ', 'ب', 'ت', 'ث'], decoys: ['ج', 'خ'], prompt: 'المسي الحروف' }
+    { kind: 'numbers', sequence: [11, 12, 13, 14, 15], decoys: [8, 17], prompt: 'المسي الأرقام بالترتيب' },
+    { kind: 'letters', letters: ['ك', 'ل', 'م', 'ن'], decoys: ['هـ', 'و'], prompt: 'المسي الحروف' },
+    { kind: 'word', word: 'سمك', letters: ['س', 'م', 'ك'], decoys: ['ب', 'ن', 'ق'], prompt: 'كوّني كلمة: سمك' },
+    { kind: 'letters', letters: ['هـ', 'و', 'ي'], decoys: ['أ', 'ب'], prompt: 'المسي الحروف' },
+    { kind: 'word', word: 'موز', letters: ['م', 'و', 'ز'], decoys: ['ب', 'ت', 'ق'], prompt: 'كوّني كلمة: موز' },
+    { kind: 'numbers', sequence: [16, 17, 18, 19, 20], decoys: [3, 12], prompt: 'المسي الأرقام بالترتيب' },
+    { kind: 'word', word: 'بيت', letters: ['ب', 'ي', 'ت'], decoys: ['س', 'م', 'ق'], prompt: 'كوّني كلمة: بيت' },
+    { kind: 'word', word: 'ورد', letters: ['و', 'ر', 'د'], decoys: ['ص', 'ح', 'ت'], prompt: 'كوّني كلمة: ورد' },
+    { kind: 'word', word: 'بطة', letters: ['ب', 'ط', 'ة'], decoys: ['س', 'م', 'ن'], prompt: 'كوّني كلمة: بطة' },
+    { kind: 'word', word: 'فيل', letters: ['ف', 'ي', 'ل'], decoys: ['ق', 'ب', 'ت'], prompt: 'كوّني كلمة: فيل' },
+    { kind: 'word', word: 'عسل', letters: ['ع', 'س', 'ل'], decoys: ['م', 'ن', 'ر'], prompt: 'كوّني كلمة: عسل' },
+    { kind: 'word', word: 'قلم', letters: ['ق', 'ل', 'م'], decoys: ['ب', 'ت', 'س'], prompt: 'كوّني كلمة: قلم' },
+    { kind: 'word', word: 'دب', letters: ['د', 'ب'], decoys: ['ر', 'ن'], prompt: 'كوّني كلمة: دب' },
+    { kind: 'word', word: 'ماء', letters: ['م', 'ا', 'ء'], decoys: ['س', 'د', 'ق'], prompt: 'كوّني كلمة: ماء' },
+    { kind: 'word', word: 'تفاح', letters: ['ت', 'ف', 'ا', 'ح'], decoys: ['س', 'م', 'ر', 'د'], prompt: 'كوّني كلمة: تفاح' },
+    { kind: 'word', word: 'كتاب', letters: ['ك', 'ت', 'ا', 'ب'], decoys: ['س', 'م', 'ر', 'ن'], prompt: 'كوّني كلمة: كتاب' },
+    { kind: 'word', word: 'أرنب', letters: ['أ', 'ر', 'ن', 'ب'], decoys: ['ت', 'س', 'م', 'ق'], prompt: 'كوّني كلمة: أرنب' }
   ],
   en: [
+    { kind: 'letters', letters: ['A', 'B', 'C', 'D'], decoys: ['E', 'F'], prompt: 'Touch the letters' },
     { kind: 'word', word: 'CAT', letters: ['C', 'A', 'T'], decoys: ['M', 'S', 'B'], prompt: 'Build the word: CAT' },
+    { kind: 'numbers', sequence: [1, 2, 3, 4, 5], decoys: [7, 9], prompt: 'Touch the numbers in order' },
+    { kind: 'letters', letters: ['E', 'F', 'G', 'H'], decoys: ['I', 'J'], prompt: 'Touch the letters' },
+    { kind: 'word', word: 'DOG', letters: ['D', 'O', 'G'], decoys: ['B', 'P', 'N'], prompt: 'Build the word: DOG' },
+    { kind: 'letters', letters: ['I', 'J', 'K', 'L'], decoys: ['M', 'N'], prompt: 'Touch the letters' },
     { kind: 'word', word: 'SUN', letters: ['S', 'U', 'N'], decoys: ['T', 'O', 'P'], prompt: 'Build the word: SUN' },
-    { kind: 'numbers', sequence: [1, 2, 3], decoys: [6, 8], prompt: 'Touch the numbers in order' },
-    { kind: 'word', word: 'STAR', letters: ['S', 'T', 'A', 'R'], decoys: ['B', 'E', 'L', 'O'], prompt: 'Build the word: STAR' }
+    { kind: 'numbers', sequence: [6, 7, 8, 9, 10], decoys: [2, 4], prompt: 'Touch the numbers in order' },
+    { kind: 'letters', letters: ['M', 'N', 'O', 'P'], decoys: ['Q', 'R'], prompt: 'Touch the letters' },
+    { kind: 'word', word: 'BED', letters: ['B', 'E', 'D'], decoys: ['K', 'T', 'R'], prompt: 'Build the word: BED' },
+    { kind: 'letters', letters: ['Q', 'R', 'S', 'T'], decoys: ['U', 'V'], prompt: 'Touch the letters' },
+    { kind: 'word', word: 'HAT', letters: ['H', 'A', 'T'], decoys: ['C', 'L', 'M'], prompt: 'Build the word: HAT' },
+    { kind: 'numbers', sequence: [11, 12, 13, 14, 15], decoys: [8, 17], prompt: 'Touch the numbers in order' },
+    { kind: 'letters', letters: ['U', 'V', 'W', 'X'], decoys: ['Y', 'Z'], prompt: 'Touch the letters' },
+    { kind: 'word', word: 'BUS', letters: ['B', 'U', 'S'], decoys: ['D', 'E', 'G'], prompt: 'Build the word: BUS' },
+    { kind: 'letters', letters: ['Y', 'Z'], decoys: ['A', 'E'], prompt: 'Touch the letters' },
+    { kind: 'word', word: 'FISH', letters: ['F', 'I', 'S', 'H'], decoys: ['A', 'O', 'T', 'M'], prompt: 'Build the word: FISH' },
+    { kind: 'numbers', sequence: [16, 17, 18, 19, 20], decoys: [3, 12], prompt: 'Touch the numbers in order' },
+    { kind: 'word', word: 'STAR', letters: ['S', 'T', 'A', 'R'], decoys: ['B', 'E', 'L', 'O'], prompt: 'Build the word: STAR' },
+    { kind: 'word', word: 'MOON', letters: ['M', 'O', 'O', 'N'], decoys: ['A', 'P', 'E', 'S'], prompt: 'Build the word: MOON' },
+    { kind: 'word', word: 'TREE', letters: ['T', 'R', 'E', 'E'], decoys: ['B', 'L', 'A', 'S'], prompt: 'Build the word: TREE' },
+    { kind: 'word', word: 'BALL', letters: ['B', 'A', 'L', 'L'], decoys: ['C', 'D', 'E', 'O'], prompt: 'Build the word: BALL' },
+    { kind: 'word', word: 'DUCK', letters: ['D', 'U', 'C', 'K'], decoys: ['A', 'I', 'M', 'O'], prompt: 'Build the word: DUCK' },
+    { kind: 'word', word: 'MILK', letters: ['M', 'I', 'L', 'K'], decoys: ['A', 'E', 'O', 'S'], prompt: 'Build the word: MILK' },
+    { kind: 'word', word: 'CAKE', letters: ['C', 'A', 'K', 'E'], decoys: ['D', 'M', 'O', 'S'], prompt: 'Build the word: CAKE' },
+    { kind: 'word', word: 'BOOK', letters: ['B', 'O', 'O', 'K'], decoys: ['A', 'E', 'L', 'S'], prompt: 'Build the word: BOOK' },
+    { kind: 'word', word: 'FROG', letters: ['F', 'R', 'O', 'G'], decoys: ['A', 'E', 'I', 'N'], prompt: 'Build the word: FROG' },
+    { kind: 'word', word: 'LION', letters: ['L', 'I', 'O', 'N'], decoys: ['A', 'E', 'M', 'S'], prompt: 'Build the word: LION' },
+    { kind: 'word', word: 'BEAR', letters: ['B', 'E', 'A', 'R'], decoys: ['C', 'D', 'M', 'S'], prompt: 'Build the word: BEAR' },
+    { kind: 'word', word: 'SHIP', letters: ['S', 'H', 'I', 'P'], decoys: ['A', 'E', 'L', 'O'], prompt: 'Build the word: SHIP' },
+    { kind: 'word', word: 'EGG', letters: ['E', 'G', 'G'], decoys: ['A', 'M', 'S'], prompt: 'Build the word: EGG' },
+    { kind: 'word', word: 'CUP', letters: ['C', 'U', 'P'], decoys: ['A', 'E', 'L'], prompt: 'Build the word: CUP' }
   ]
 };
 
@@ -138,6 +221,8 @@ const S = {
   collected: 0,
   need: 0,
   stars: 0,
+  trail: [],
+  hintOn: false,
   cursor: { x: 0, y: 0, px: 0, py: 0, has: false, seen: 0, dwell: 0, target: null },
   trackerReady: false,
   cameraReady: false,
@@ -161,7 +246,8 @@ const el = {
   startBtn: document.getElementById('startBtn'),
   langAr: document.getElementById('langAr'),
   langEn: document.getElementById('langEn'),
-  status: document.getElementById('status')
+  status: document.getElementById('status'),
+  handHint: document.getElementById('handHint')
 };
 
 let W = 0, H = 0, U = 1;
@@ -410,22 +496,49 @@ function drawTarget(t, time){
 }
 
 /* ---------------- cursor ---------------- */
-function drawCursor(){
+function drawCursor(now){
   const c = S.cursor;
+  // sparkle trail behind the hand
+  for (let i = 0; i < S.trail.length; i++){
+    const p = S.trail[i];
+    const a = (i + 1) / S.trail.length;
+    ctx.globalAlpha = a * 0.4;
+    ctx.fillStyle = '#ffe08a';
+    ctx.beginPath(); ctx.arc(p.x, p.y, U * (0.04 + 0.08 * a), 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   if (!c.has) return;
-  const r = U * 0.55;
+  const R = U * 0.44;
+  const pulse = 1 + Math.sin((now || 0) * 0.006) * 0.09;
+  const sx0 = c.x, sy0 = c.y - U * 0.62;   // star floats just above the fingertip
   ctx.save();
+  const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R * 2.2);
+  g.addColorStop(0, 'rgba(255,240,170,0.8)');
+  g.addColorStop(0.4, 'rgba(255,209,102,0.35)');
+  g.addColorStop(1, 'rgba(255,209,102,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(c.x, c.y, R * 2.2, 0, 6.283); ctx.fill();
+  // friendly star
+  ctx.beginPath();
+  const outer = R * pulse, inner = outer * 0.46;
+  for (let i = 0; i < 10; i++){
+    const ang = -Math.PI / 2 + i * Math.PI / 5;
+    const rr = (i % 2) ? inner : outer;
+    const px = sx0 + Math.cos(ang) * rr, py = sy0 + Math.sin(ang) * rr;
+    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd166';
+  ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-  ctx.lineWidth = Math.max(3, U * 0.08);
-  ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.283); ctx.stroke();
-  ctx.strokeStyle = 'rgba(122,196,255,0.85)';
   ctx.lineWidth = Math.max(2, U * 0.05);
-  ctx.beginPath(); ctx.arc(c.x, c.y, r * 0.72, 0, 6.283); ctx.stroke();
+  ctx.stroke();
+  // dwell progress ring
   if (c.target && c.dwell > 0){
-    const p = Math.min(1, c.dwell / 0.32);
-    ctx.strokeStyle = '#ffb703';
-    ctx.lineWidth = Math.max(4, U * 0.1);
-    ctx.beginPath(); ctx.arc(c.x, c.y, r * 1.25, -1.57, -1.57 + p * 6.283); ctx.stroke();
+    const p = Math.min(1, c.dwell / DWELL);
+    ctx.strokeStyle = '#3f9be0';
+    ctx.lineWidth = Math.max(4, U * 0.11);
+    ctx.beginPath(); ctx.arc(c.x, c.y, R * 1.55, -1.57, -1.57 + p * 6.283); ctx.stroke();
   }
   ctx.restore();
 }
@@ -468,7 +581,7 @@ function updateTray(){
 
 function updateStars(){
   const n = Math.min(5, S.stars);
-  el.stars.textContent = '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
+  el.stars.textContent = '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
 }
 
 function addSpark(x, y, color, n){
@@ -489,6 +602,9 @@ function startLevel(i){
   updateStars();
   speak(lv.prompt);
 }
+
+const DWELL = 0.42;
+const HIT_R = 1.35;
 
 function hitTarget(t){
   if (!t || t.taken) return;
@@ -528,12 +644,17 @@ function celebrate(){
 async function startCamera(){
   if (video.srcObject && video.videoWidth){ S.cameraReady = true; return true; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false });
-  } catch (e) {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  let stream = null;
+  const tries = [
+    { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false },
+    { video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false },
+    { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false },
+    { video: true, audio: false }
+  ];
+  for (const t of tries){
+    try { stream = await navigator.mediaDevices.getUserMedia(t); if (stream) break; } catch (e) {}
   }
+  if (!stream) throw new Error('no-stream');
   video.srcObject = stream;
   await new Promise(res => { if (video.readyState >= 2) return res(); video.onloadeddata = () => res(); setTimeout(res, 4000); });
   try { await video.play(); } catch (e) {}
@@ -548,7 +669,7 @@ async function initTracker(){
   const opts = {
     baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
     runningMode: 'VIDEO', numHands: 1,
-    minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45
+    minHandDetectionConfidence: 0.22, minHandPresenceConfidence: 0.22, minTrackingConfidence: 0.25
   };
   try { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts); }
   catch (e) { opts.baseOptions.delegate = 'CPU'; landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts); }
@@ -556,31 +677,58 @@ async function initTracker(){
   return S.trackerReady;
 }
 
+let lastHandSeen = 0, detectCost = 30;
+
 function detectHands(now){
   if (!landmarker || !video.videoWidth) return;
   if (video.currentTime === lastVideoTime) return;
-  if (now - lastDetectAt < 26) return;
+  if (now - lastDetectAt < Math.max(33, detectCost * 1.6)) return;
   lastDetectAt = now; lastVideoTime = video.currentTime;
+
   let res = null;
+  const t0 = performance.now();
   try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
-  const hands = (res && res.landmarks) || [];
-  if (!hands.length) return;
-  const lm = hands[0];
-  moveCursor((1 - lm[8].x) * W, lm[8].y * H, now);
+  detectCost = detectCost * 0.7 + (performance.now() - t0) * 0.3;
+  const lm = (res && res.landmarks && res.landmarks[0]) || null;
+  if (!lm) return;
+  lastHandSeen = now;
+  const mapX = v => (1 - v) * W, mapY = v => v * H;
+
+  // open flat hand: follow the palm; pointing hand: follow the fingertip
+  const wrist = lm[0], tip = lm[8], mid = lm[9];
+  const fingerLen = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+  const palmLen = Math.hypot(mid.x - wrist.x, mid.y - wrist.y);
+  const point = fingerLen > palmLen * 1.15 ? tip : mid;
+  moveCursor(mapX(point.x), mapY(point.y), now);
 }
 
 function moveCursor(x, y, now){
   const c = S.cursor;
   if (!c.has){ c.x = c.px = x; c.y = c.py = y; c.has = true; }
-  else { c.px = c.x; c.py = c.y; c.x += (x - c.x) * 0.6; c.y += (y - c.y) * 0.6; }
+  else {
+    const jump = Math.hypot(x - c.x, y - c.y);
+    // a big jump is usually a fresh detection, not a real move: snap instead of crawling
+    const k = jump > U * 2 ? 1 : 0.62;
+    c.px = c.x; c.py = c.y;
+    c.x += (x - c.x) * k; c.y += (y - c.y) * k;
+  }
   c.seen = now;
+  S.trail.push({ x: c.x, y: c.y });
+  if (S.trail.length > 10) S.trail.shift();
 }
 
 /* ---------------- main loop ---------------- */
 function update(dt, now){
   if (S.phase === 'playing' && landmarker) detectHands(now);
   const c = S.cursor;
-  if (c.has && now - c.seen > 1200) c.has = false;
+  if (c.has && now - c.seen > 2000){ c.has = false; S.trail.length = 0; }
+
+  // friendly "show me your hand" hint when tracking is on but nothing is seen
+  const wantHint = S.phase === 'playing' && !!landmarker && S.cameraReady && !S.demo && (now - lastHandSeen > 2500);
+  if (wantHint !== S.hintOn){
+    S.hintOn = wantHint;
+    el.handHint.classList.toggle('on', wantHint);
+  }
 
   S.targets.forEach(t => {
     if (t.wrongT > 0) t.wrongT -= dt;
@@ -597,13 +745,16 @@ function update(dt, now){
       if (t.taken) return;
       const tx = t._dx || t.x, ty = t._dy || t.y;
       const d = Math.hypot(c.x - tx, c.y - ty);
-      if (d < t.r * 1.05 && d < bd){ bd = d; best = t; }
+      if (d < t.r * HIT_R && d < bd){ bd = d; best = t; }
     });
   }
   if (best){
-    if (c.target === best) c.dwell += dt;
-    else { c.target = best; c.dwell = 0; }
-    if (c.dwell >= 0.32){ hitTarget(best); c.dwell = 0; c.target = null; }
+    if (best && c.target === best){
+      c.dwell = (now - c.dwellStart) / 1000;
+    } else if (best){
+      c.target = best; c.dwellStart = now; c.dwell = 0;
+    } else { c.target = null; c.dwell = 0; }
+    if (c.dwell >= DWELL){ hitTarget(best); c.dwell = 0; c.target = null; c.dwellStart = now; }
   } else { c.target = null; c.dwell = 0; }
 
   S.sparks.forEach(s => { s.life -= dt * 1.1; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += U * 0.6 * dt; });
@@ -614,7 +765,7 @@ function draw(now){
   drawSky(now);
   S.targets.forEach(t => drawTarget(t, now));
   drawSparks();
-  drawCursor();
+  drawCursor(now);
 }
 
 let lastT = performance.now();
@@ -683,10 +834,11 @@ canvas.addEventListener('click', e => {
   const x = e.clientX * (W / innerWidth), y = e.clientY * (H / innerHeight);
   moveCursor(x, y, performance.now());
   let best = null, bd = 1e9;
-  S.targets.forEach(t => { if (t.taken) return; const d = Math.hypot(x - (t._dx || t.x), y - (t._dy || t.y)); if (d < t.r * 1.15 && d < bd){ bd = d; best = t; } });
+  S.targets.forEach(t => { if (t.taken) return; const d = Math.hypot(x - (t._dx || t.x), y - (t._dy || t.y)); if (d < t.r * (HIT_R + 0.1) && d < bd){ bd = d; best = t; } });
   if (best) hitTarget(best);
 });
 
+document.getElementById('verLine').textContent = 'نسخة ' + VERSION;
 makeScenery();
 updateStars();
 requestAnimationFrame(frame);
