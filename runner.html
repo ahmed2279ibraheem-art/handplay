@@ -99,6 +99,7 @@
     <div>انزل بجسمك → تزحلق تحت البوابة</div>
   </div>
   <button class="btn" id="startBtn">يلا نلعب</button>
+  <button class="btn ghost" id="kbBtn">العب بالكيبورد من غير كاميرا</button>
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small">نسخة 1</p>
 </div>
@@ -787,6 +788,11 @@ document.getElementById('skipBtn').addEventListener('click', () => {
 });
 document.getElementById('calibBtn').addEventListener('click', () => { if (calibReady || !S.camReady) startGame(); });
 document.getElementById('startBtn').addEventListener('click', () => beginWithCamera());
+document.getElementById('kbBtn').addEventListener('click', () => {
+  camToken++; poseOn = false; el.skel.classList.remove('on');
+  startGame();
+  say('من غير كاميرا — الأسهم أو السحب بإيدك', false);
+});
 document.getElementById('againBtn').addEventListener('click', () => startGame());
 
 async function beginWithCamera(){
