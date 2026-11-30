@@ -93,6 +93,7 @@
   <p class="small">الكاميرا شغالة للتتبع بس — صورتك مش بتظهر. قف على بعد مترين وخلي إيدك في الكادر.</p>
   <button class="btn" id="startBtn">ابدأ اللعب</button>
   <p class="small">من غير كاميرا؟ اضغط على الشاشة يرمي التعويذة المختارة.</p>
+  <p class="small" style="opacity:.4">الوحوش: KayKit Skeletons — CC0 (Kay Lousberg) · مبنية بنماذج glTF متحركة</p>
 </div>
 
 <div class="screen hide" id="upgrade">
@@ -109,10 +110,11 @@
 </div>
 
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 
 /* ============================ state ============================ */
 const S = {
@@ -343,6 +345,78 @@ function buildShield(){
   scene.add(camera);
 }
 
+/* ---------- imported rigged monster (CC0, KayKit skeletons) ---------- */
+const MONSTER_URL = 'https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Minion.glb';
+const GLB = { ready: false, template: null, clips: {}, error: null };
+
+async function loadMonsterModel(){
+  try {
+    const mod = await import('three/addons/loaders/GLTFLoader.js');
+    const loader = new mod.GLTFLoader();
+    const gltf = await loader.loadAsync(MONSTER_URL);
+    gltf.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+    GLB.template = gltf.scene;
+    gltf.animations.forEach(c => { GLB.clips[c.name] = c; });
+    GLB.ready = true;
+  } catch (e) {
+    GLB.error = String((e && e.message) || e);
+    GLB.ready = false;
+  }
+}
+
+function playClip(m, name, once){
+  const a = m.actions[name];
+  if (!a) return;
+  if (m.cur === name && !once) return;
+  const prev = m.actions[m.cur];
+  a.reset();
+  a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+  a.clampWhenFinished = !!once;
+  a.enabled = true;
+  a.setEffectiveWeight(1);
+  a.play();
+  if (prev && prev !== a) prev.crossFadeTo(a, 0.18, false);
+  m.cur = name;
+}
+
+function makeMonsterGLB(element, strong){
+  const root = new THREE.Group();
+  const inst = skeletonClone(GLB.template);
+  const mats = [];
+  inst.traverse(o => {
+    if (o.isMesh && o.material){
+      const mm = o.material.clone();
+      if (mm.color) mm.color.setHex(element === 'ice' ? 0x9fc4e8 : 0xffb08a);
+      mm.emissive = new THREE.Color(0x000000);
+      mm.emissiveIntensity = 1;
+      o.material = mm;
+      mats.push(mm);
+    }
+  });
+  const scale = strong ? 1.32 : 1.02;
+  inst.scale.setScalar(scale);
+  root.add(inst);
+  const mixer = new THREE.AnimationMixer(inst);
+  const actions = {};
+  ['Walking_A', '1H_Melee_Attack_Slice_Diagonal', 'Hit_A', 'Death_A', 'Idle'].forEach(n => {
+    if (GLB.clips[n]) actions[n] = mixer.clipAction(GLB.clips[n]);
+  });
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9),
+    new THREE.MeshBasicMaterial({ map: GLOW, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; root.add(sh);
+  const m = {
+    id: ++monsterId, root, mats, arms: [], legs: [], glb: true, mixer, actions, cur: '',
+    element, strong, scale,
+    hp: (strong ? 9 : 5) + Math.floor(S.wave * 0.8),
+    maxHp: 0, speed: (strong ? 0.85 : 1.15) + Math.random() * 0.35 + S.wave * 0.06,
+    phase: Math.random() * 6.28, hitT: 0, stagger: 0, atk: 0, atkT: 0, dead: false,
+    frozen: 0, burn: 0, burnT: 0
+  };
+  m.maxHp = m.hp;
+  if (actions['Walking_A']) { actions['Walking_A'].play(); m.cur = 'Walking_A'; }
+  return m;
+}
+
 /* ============================ monsters ============================ */
 const EL = {
   fire: { skin: 0x7a4630, skin2: 0x552f22, glow: 0xff5a1e, eye: 0xffdd55, name: 'ناري' },
@@ -433,7 +507,7 @@ function spawnMonster(opts){
   opts = opts || {};
   const element = opts.element || (Math.random() > 0.45 ? 'fire' : 'ice');
   const strong = opts.strong != null ? opts.strong : Math.random() > 0.82;
-  const m = makeMonster(element, strong);
+  const m = GLB.ready ? makeMonsterGLB(element, strong) : makeMonster(element, strong);
   m.maxHp = m.hp;
   m.root.position.set((Math.random() - 0.5) * 11, 0, -34 - Math.random() * 12);
   scene.add(m.root);
@@ -760,6 +834,7 @@ function damageMonster(m, amount, element, opts){
   const total = Math.max(1, Math.round(amount * mult));
   m.hp -= total;
   m.hitT = 0.22; m.stagger = 0.2;
+  if (m.glb) playClip(m, 'Hit_A', true);
   const p = monsterPos(m, tmpV).clone();
   popDamage(p, '-' + total, mult > 1 ? '#ffd166' : (element === 'ice' ? '#9fd8ff' : '#ff9a5a'));
   burst(p.x, p.y, p.z, element === 'ice' ? 0x9fd8ff : 0xff7a2a, 10, 0.8);
@@ -780,6 +855,7 @@ function killMonster(m){
   S.kills++; S.waveKills++;
   showCombo(); updateHud();
   m.dieT = 0;
+  if (m.glb) playClip(m, 'Death_A', true);
   S.monsters = S.monsters.filter(o => o !== m);
   S.dying.push(m);
   if (S.waveKills >= S.waveNeed) waveCleared();
@@ -808,18 +884,24 @@ function updateMonsters(dt){
     if (m.stagger > 0) m.stagger -= dt;
 
     const sw = Math.sin(m.phase);
-    m.legs[0].rotation.x = sw * 0.42;
-    m.legs[1].rotation.x = -sw * 0.42;
-    if (m.atk > 0){
-      m.atk -= dt;
-      const k = 1 - m.atk / 0.55;
-      m.arms[0].rotation.x = -2.2 * Math.sin(Math.min(1, k * 1.4) * Math.PI);
-      m.arms[1].rotation.x = -2.2 * Math.sin(Math.min(1, k * 1.4) * Math.PI);
+    if (m.glb){
+      m.mixer.update(frozen ? dt * 0.15 : dt);
+      if (m.atk > 0) playClip(m, '1H_Melee_Attack_Slice_Diagonal', true);
+      else playClip(m, 'Walking_A', false);
     } else {
-      m.arms[0].rotation.x = -0.5 + sw * 0.22;
-      m.arms[1].rotation.x = -0.5 - sw * 0.22;
+      m.legs[0].rotation.x = sw * 0.42;
+      m.legs[1].rotation.x = -sw * 0.42;
+      if (m.atk > 0){
+        m.atk -= dt;
+        const k = 1 - m.atk / 0.55;
+        m.arms[0].rotation.x = -2.2 * Math.sin(Math.min(1, k * 1.4) * Math.PI);
+        m.arms[1].rotation.x = -2.2 * Math.sin(Math.min(1, k * 1.4) * Math.PI);
+      } else {
+        m.arms[0].rotation.x = -0.5 + sw * 0.22;
+        m.arms[1].rotation.x = -0.5 - sw * 0.22;
+      }
+      m.root.rotation.z = frozen ? Math.sin(performance.now() / 220) * 0.02 : Math.sin(m.phase) * 0.04;
     }
-    m.root.rotation.z = frozen ? Math.sin(performance.now() / 220) * 0.02 : Math.sin(m.phase) * 0.04;
 
     // frozen tint
     m.mats.forEach(mt => {
@@ -858,11 +940,16 @@ function updateMonsters(dt){
   for (let i = S.dying.length - 1; i >= 0; i--){
     const m = S.dying[i];
     m.dieT += dt;
-    const k = Math.min(1, m.dieT / 0.85);
-    m.root.rotation.z = k * 1.5;
-    m.root.position.y = -k * 0.6;
-    m.mats.forEach(mt => { mt.transparent = true; mt.opacity = 1 - k * 0.9; });
-    if (k >= 1){ scene.remove(m.root); S.dying.splice(i, 1); }
+    if (m.glb){
+      m.mixer.update(dt);
+      if (m.dieT > 1.7){ scene.remove(m.root); S.dying.splice(i, 1); }
+    } else {
+      const k = Math.min(1, m.dieT / 0.85);
+      m.root.rotation.z = k * 1.5;
+      m.root.position.y = -k * 0.6;
+      m.mats.forEach(mt => { mt.transparent = true; mt.opacity = 1 - k * 0.9; });
+      if (k >= 1){ scene.remove(m.root); S.dying.splice(i, 1); }
+    }
   }
 }
 
@@ -1096,6 +1183,10 @@ addEventListener('resize', () => {
 /* ============================ boot ============================ */
 initThree();
 initParticles();
+loadMonsterModel().then(() => {
+  el.status.textContent = GLB.ready ? '' : 'الوحوش المجسّمة مش متاحة — بنلعب بالنسخة البسيطة';
+  if (!GLB.ready) setTimeout(() => { el.status.textContent = ''; }, 3500);
+});
 selectElement('fire');
 updateHud();
 requestAnimationFrame(frame);
@@ -1106,7 +1197,7 @@ if (S.demo){
   setInterval(() => { if (S.phase === 'playing') castSpell(Math.floor(Math.random() * 4)); }, 900);
 }
 
-window.__w3 = { S, SPELLS, castSpell, spawnMonster, damageMonster, begin, selectElement, classify, pickUpgrade, scene, camera, renderer, THREE };
+window.__w3 = { S, SPELLS, GLB, loadMonsterModel, castSpell, spawnMonster, damageMonster, begin, selectElement, classify, pickUpgrade, scene, camera, renderer, THREE };
 </script>
 </body>
 </html>
