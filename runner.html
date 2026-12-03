@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#140c2e">
+<meta name="theme-color" content="#9ccfff">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -55,14 +55,14 @@
   .btn:disabled{ opacity:.45; box-shadow:none; }
   .btn.ghost{ background:transparent; color:#cfe9ff; border:2px solid rgba(77,225,255,.45); box-shadow:none; font-size:16px; padding:12px 26px; }
   #nameRow{ position:absolute; bottom:calc(34px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); display:flex; gap:10px; direction:rtl; }
-  .slot{ width:54px; height:62px; border-radius:14px; border:3px dashed rgba(255,209,102,.5); background:rgba(10,18,40,.55); display:flex; align-items:center; justify-content:center;
+  .slot{ width:54px; height:62px; border-radius:14px; border:3px dashed rgba(255,90,90,.6); background:rgba(255,255,255,.6); display:flex; align-items:center; justify-content:center;
     font-size:36px; font-weight:900; color:transparent; transition:all .25s; }
-  .slot.next{ border-color:#ffd166; box-shadow:0 0 16px rgba(255,209,102,.7); }
-  .slot.full{ color:#fff; border-style:solid; border-color:#ffd166; background:linear-gradient(180deg,#3a2a85,#17356f); box-shadow:0 0 14px rgba(255,209,102,.6); transform:scale(1.08); }
+  .slot.next{ border-color:#ff3b3b; box-shadow:0 0 16px rgba(255,60,60,.8); }
+  .slot.full{ color:#e1101f; border-style:solid; border-color:#d90f1e; background:linear-gradient(180deg,#fffaf0,#ffe3c2); box-shadow:0 0 14px rgba(255,60,60,.7); transform:scale(1.08); }
   #celebrate{ position:fixed; inset:0; z-index:15; display:none; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; text-align:center;
     background:radial-gradient(60% 50% at 50% 50%, rgba(255,209,102,.28), rgba(0,0,0,0) 70%); }
   #celebrate.on{ display:flex; }
-  #celebName{ font-size:min(26vw,170px); font-weight:900; color:#fff; line-height:1.3; text-shadow:0 0 30px #ffd166, 0 0 60px #ff5db1, 0 6px 0 #7a3a00; animation:pop .7s cubic-bezier(.2,1.6,.4,1) both; }
+  #celebName{ font-size:min(26vw,170px); font-weight:900; color:#ff2330; line-height:1.3; text-shadow:0 0 24px #fff, 0 0 50px #ff5d5d, 0 6px 0 #5a0008; animation:pop .7s cubic-bezier(.2,1.6,.4,1) both; }
   #celebSub{ font-size:24px; font-weight:900; color:#ffd166; text-shadow:0 0 14px rgba(0,0,0,.6); }
   @keyframes pop{ from{ transform:scale(.2) rotate(-8deg); opacity:0 } to{ transform:scale(1) rotate(0); opacity:1 } }
   #confetti{ position:absolute; inset:0; overflow:hidden; }
@@ -122,7 +122,7 @@
   <button class="btn ghost" id="kbBtn">العب بالكيبورد من غير كاميرا</button>
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
-  <p class="small" id="ver" dir="ltr">v2 · 3D</p>
+  <p class="small" id="ver" dir="ltr">v7 · 3D</p>
   <p class="small" dir="ltr" style="opacity:.45">Character and buildings: KayKit (Kay Lousberg) · CC0 1.0</p>
 </div>
 
@@ -153,13 +153,13 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    always work as fallback. Camera picture is never drawn.
    Models: KayKit (Kay Lousberg), CC0 1.0.
    ============================================================ */
-const VERSION = '2';
+const VERSION = '7';
 const LANES = [-2.4, 0, 2.4];
 const JUMP_DUR = 0.72, JUMP_H = 2.5;
 const SLIDE_DUR = 0.78;
-const BASE_SPEED = 21, MAX_SPEED = 52;
+const BASE_SPEED = 10, MAX_SPEED = 22;
 /* names for the letter hunt: one is picked at random each run */
-const NAMES = ['مريم', 'جودي', 'ملك', 'ماما', 'بابا', 'فاطمة', 'سلمى', 'ليلى', 'نور', 'سارة', 'هدى', 'زينب'];
+const NAMES = ['جودي', 'ملك', 'مريم'];
 
 const S = {
   phase: 'boot',
@@ -231,7 +231,7 @@ function noise(ctx, w, h, n, a){
 function roadTexture(){
   // one tile = 12 world units long, 9.4 wide (tile maps to the whole road width)
   const t = makeCanvas(512, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#1a2038'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#4d5262'; ctx.fillRect(0, 0, w, h);
     noise(ctx, w, h, 9000, 0.35);
     // wet sheen patches
     for (let i = 0; i < 14; i++){
@@ -241,17 +241,17 @@ function roadTexture(){
     }
     const px = x => (x + 4.7) / 9.4 * w;
     // lane dividers (dashed) at +-1.2
-    ctx.shadowColor = '#4de1ff'; ctx.shadowBlur = 14;
-    ctx.fillStyle = '#7fe9ff';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
     [-1.2, 1.2].forEach(x => {
       for (let y = 0; y < h; y += 256) ctx.fillRect(px(x) - 4, y + 20, 8, 150);
     });
     // glowing edges
-    ctx.shadowColor = '#ff5db1'; ctx.shadowBlur = 18; ctx.fillStyle = '#ff7ac4';
+    ctx.shadowBlur = 0; ctx.fillStyle = '#ffd23f';
     ctx.fillRect(px(-4.5) - 5, 0, 10, h); ctx.fillRect(px(4.5) - 5, 0, 10, h);
     ctx.shadowBlur = 0;
     // faint lane centre arrows
-    ctx.fillStyle = 'rgba(77,225,255,.18)';
+    ctx.fillStyle = 'rgba(255,255,255,.22)';
     [-2.4, 0, 2.4].forEach(x => {
       ctx.beginPath(); ctx.moveTo(px(x), 400); ctx.lineTo(px(x) + 26, 470); ctx.lineTo(px(x) + 10, 470);
       ctx.lineTo(px(x) + 10, 540); ctx.lineTo(px(x) - 10, 540); ctx.lineTo(px(x) - 10, 470); ctx.lineTo(px(x) - 26, 470); ctx.closePath(); ctx.fill();
@@ -263,8 +263,8 @@ function roadTexture(){
 }
 function paveTexture(){
   const t = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#272f4d'; ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(8,12,30,.7)'; ctx.lineWidth = 3;
+    ctx.fillStyle = '#c4bfb2'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(70,66,58,.55)'; ctx.lineWidth = 3;
     for (let i = 0; i <= 4; i++){ ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(w, i * 64); ctx.stroke(); ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, h); ctx.stroke(); }
     noise(ctx, w, h, 1500, 0.3);
   });
@@ -308,9 +308,12 @@ function glowSprite(color){
 
 function buildScene(){
   scene = new THREE.Scene();
-  const FOG = 0x140c2e;
-  scene.background = new THREE.Color(FOG);
-  scene.fog = new THREE.Fog(FOG, 40, 175);
+  const FOG = 0xd4e9ff;
+  const skyC = document.createElement('canvas'); skyC.width = 8; skyC.height = 256;
+  { const x = skyC.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#4fa6ff'); g.addColorStop(0.55, '#9ccfff'); g.addColorStop(1, '#d4e9ff'); x.fillStyle = g; x.fillRect(0, 0, 8, 256); }
+  const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyT;
+  scene.fog = new THREE.Fog(FOG, 55, 200);
 
   camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 400);
   camera.position.set(0, 5.1, 10.8);
@@ -321,12 +324,12 @@ function buildScene(){
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  scene.add(new THREE.HemisphereLight(0x9bb4ff, 0x1a1040, 0.95));
-  sun = new THREE.DirectionalLight(0xbfd2ff, 1.5);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa088, 1.6));
+  sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
   sun.position.set(-10, 20, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -337,8 +340,8 @@ function buildScene(){
   scene.add(sun); scene.add(sun.target);
 
   // moving coloured lights that ride with the runner
-  const l1 = new THREE.PointLight(0x4de1ff, 30, 22, 1.6); l1.position.set(-3, 3, 4); scene.add(l1);
-  const l2 = new THREE.PointLight(0xff5db1, 26, 22, 1.6); l2.position.set(3, 3, -6); scene.add(l2);
+  const l1 = new THREE.PointLight(0x4de1ff, 0, 22, 1.6); l1.position.set(-3, 3, 4); scene.add(l1);
+  const l2 = new THREE.PointLight(0xff5db1, 0, 22, 1.6); l2.position.set(3, 3, -6); scene.add(l2);
   pools.lightA = l1; pools.lightB = l2;
 
   world = new THREE.Group(); scene.add(world);
@@ -355,7 +358,7 @@ function buildScene(){
     w.position.set(s * 7.2, -0.02, -140); w.receiveShadow = true; world.add(w);
     const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.4, 300), glow(s < 0 ? 0xff5db1 : 0x4de1ff, 1.3));
     kerb.position.set(s * 4.8, 0.02, -140); world.add(kerb);
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(60, 0.3, 300), mat(0x0d0a22));
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(60, 0.3, 300), mat(0x8f9a86));
     ground.position.set(s * 40, -0.3, -140); ground.receiveShadow = true; world.add(ground);
   });
 
@@ -365,7 +368,7 @@ function buildScene(){
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 3 + Math.random() * 5), basic(col));
     const side = i % 2 ? 1 : -1;
     m.position.set(side * (5.6 + Math.random() * 10), 0.8 + Math.random() * 9, -Math.random() * 170);
-    m.userData.v = 0.35 + Math.random() * 0.9;
+    m.userData.v = 0.35 + Math.random() * 0.9; m.visible = false;
     world.add(m); pools.streaks.push(m);
   }
 
@@ -394,7 +397,7 @@ function buildPlayer(){
   const legL = limb(-0.22, 1.08, 0.62, 0.15, pants), legR = limb(0.22, 1.08, 0.62, 0.15, pants);
   const armL = limb(-0.55, 1.85, 0.52, 0.11, skin), armR = limb(0.55, 1.85, 0.52, 0.11, skin);
 
-  const halo = new THREE.Mesh(new THREE.CircleGeometry(1.2, 28), new THREE.MeshBasicMaterial({ color: 0x4de1ff, transparent: true, opacity: 0.25, depthWrite: false }));
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(1.2, 28), new THREE.MeshBasicMaterial({ color: 0x4de1ff, transparent: true, opacity: 0.0, depthWrite: false }));
   halo.rotation.x = -Math.PI / 2; halo.position.y = 0.04; root.add(halo);
   return { root, holder, body, fb, legL, legR, armL, armR, halo, mixer: null, actions: {}, cur: '', model: null };
 }
@@ -488,7 +491,7 @@ function buildStreet(){
   makeSigns();
   const keys = Object.keys(cityTemplates).filter(k => k.indexOf('building') === 0);
   const lampT = cityTemplates.streetlight;
-  const lampGlow = new THREE.MeshBasicMaterial({ map: glowSprite('rgba(255,214,150,.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const lampGlow = new THREE.MeshBasicMaterial({ map: glowSprite('rgba(255,214,150,.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.0 });
   for (let i = 0; i < ROWS; i++){
     [-1, 1].forEach(side => {
       const g = new THREE.Group();
@@ -544,7 +547,7 @@ function buildTemplates(){
   M = {
     stripe: new THREE.MeshStandardMaterial({ map: T_STRIPE, roughness: 0.55 }),
     stripe2: new THREE.MeshStandardMaterial({ map: T_STRIPE2, roughness: 0.55 }),
-    metal: mat(0x39466f, { roughness: 0.45, metalness: 0.6 }),
+    metal: mat(0x4a4a52, { roughness: 0.45, metalness: 0.6 }),
     cont: new THREE.MeshStandardMaterial({ map: T_CONT, roughness: 0.6, metalness: 0.3 }),
     contDark: mat(0x1b2a50, { roughness: 0.6, metalness: 0.3 })
   };
@@ -611,12 +614,12 @@ function letterTexture(ch){
   if (letterTexCache[ch]) return letterTexCache[ch];
   const t = makeCanvas(256, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2a1d63'); g.addColorStop(1, '#0d2a5c');
+    g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#ffe3c2');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, w - 20, h - 20, 40) : ctx.rect(10, 10, w - 20, h - 20); ctx.fill();
-    ctx.lineWidth = 10; ctx.strokeStyle = '#ffd166'; ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 16; ctx.stroke();
+    ctx.lineWidth = 10; ctx.strokeStyle = '#d90f1e'; ctx.shadowColor = '#ff2b2b'; ctx.shadowBlur = 16; ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#ffffff'; ctx.font = '900 170px "Segoe UI",Tahoma,"Noto Naskh Arabic","Arial",sans-serif';
+    ctx.fillStyle = '#e1101f'; ctx.font = '900 170px "Segoe UI",Tahoma,"Noto Naskh Arabic","Arial",sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
     ctx.fillText(ch, w / 2, h / 2 + 14);
   });
@@ -627,7 +630,7 @@ function buildLetter(){
   const m = new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, side: THREE.DoubleSide });
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.0), m);
   g.add(plane);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: glowSprite('rgba(255,209,102,.55)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: glowSprite('rgba(255,50,50,.6)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   halo.position.z = -0.05; g.add(halo);
   g.visible = false; scene.add(g);
   return { mesh: g, plane: plane, halo: halo, active: false, slot: 0, z: 0, lane: 1 };
@@ -675,7 +678,7 @@ function updateLetters(dt){
     L.mesh.position.z = L.z;
     L.mesh.position.y = 1.85 + Math.sin(clock * 3 + L.slot) * 0.12;
     const isNext = L.slot === NM.got;
-    L.plane.material.color.setHex(isNext ? 0xffffff : 0x7d7fa6);
+    L.plane.material.color.setHex(isNext ? 0xffffff : 0xe0b4b4);
     L.halo.visible = isNext;
     L.mesh.scale.setScalar(isNext ? 1 + Math.sin(clock * 6) * 0.05 : 0.85);
     if (L.z > 14){ L.active = false; L.mesh.visible = false; return; }   // missed: it spawns again later
@@ -800,7 +803,7 @@ function updateDots(){
 const SPAWN_Z = -120;
 function spawnRow(){
   const free = [0, 1, 2];
-  const count = Math.random() < 0.35 ? 2 : 1;
+  const count = Math.random() < 0.4 ? 0 : 1;   // easier for kids: never two at once, some rows empty
   const used = [];
   for (let i = 0; i < count; i++){
     const idx = Math.floor(Math.random() * free.length);
@@ -808,7 +811,7 @@ function spawnRow(){
   }
   used.forEach(lane => {
     const r = Math.random();
-    const kind = r < 0.4 ? 'barrier' : (r < 0.72 ? 'gate' : 'blocker');
+    const kind = r < 0.55 ? 'barrier' : 'gate';
     const o = ensureObstacle(kind);
     o.lane = lane; o.z = SPAWN_Z - Math.random() * 12; o.active = true; o.hitDone = false;
     o.mesh.visible = true;
@@ -857,7 +860,7 @@ function animatePlayer(dt, time){
     else if (!playing && S.phase !== 'calib'){ playAnim('idle'); }
     else if (S.jumpT >= 0){ playAnim('jump', 0.08); }
     else if (S.slideT >= 0){ playAnim('run', 0.08, { speed: 1.6 }); }
-    else { playAnim('run', 0.12, { speed: 0.9 + S.speed * 0.012 }); }
+    else { playAnim('run', 0.12, { speed: 0.7 + S.speed * 0.012 }); }
     p.mixer.update(dt);
   } else {
     // fallback limbs
@@ -868,7 +871,7 @@ function animatePlayer(dt, time){
       p.armL.rotation.x = -Math.sin(ph) * amp * 0.8; p.armR.rotation.x = Math.sin(ph) * amp * 0.8;
     }
   }
-  p.halo.material.opacity = 0.2 + Math.sin(time * 4) * 0.05;
+  p.halo.material.opacity = 0;
 }
 
 /* ---------------- world update ---------------- */
@@ -977,11 +980,11 @@ function frame(now){
   clock += dt;
 
   if (S.phase === 'play'){
-    S.speed = Math.min(MAX_SPEED, BASE_SPEED + clock * 0.32 + S.dist * 0.004);
+    S.speed = Math.min(MAX_SPEED, BASE_SPEED + clock * 0.08 + S.dist * 0.001);
     if (S.jumpT >= 0){ S.jumpT += dt; if (S.jumpT > JUMP_DUR) S.jumpT = -1; }
     if (S.slideT >= 0){ S.slideT += dt; if (S.slideT > SLIDE_DUR) S.slideT = -1; }
     S.spawnAt -= dt;
-    if (S.spawnAt <= 0){ spawnRow(); S.spawnAt = Math.max(0.55, 1.45 - S.speed * 0.016); }
+    if (S.spawnAt <= 0){ spawnRow(); S.spawnAt = Math.max(1.4, 2.1 - S.speed * 0.016); }
     updateWorld(dt);
     S.score = S.dist + S.coins * 10 + (S.bonus || 0);
     el.score.textContent = Math.floor(S.score);
