@@ -8,6 +8,7 @@
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
+<link rel="icon" href="data:,">
 <title>سباق النور 3D — Neon Dash</title>
 <style>
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -121,8 +122,8 @@
   <button class="btn ghost" id="kbBtn">العب بالكيبورد من غير كاميرا</button>
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
-  <p class="small" id="ver">نسخة 2 · 3D</p>
-  <p class="small" style="opacity:.45">الشخصية والمباني: KayKit (Kay Lousberg) · رخصة CC0</p>
+  <p class="small" id="ver" dir="ltr">v2 · 3D</p>
+  <p class="small" dir="ltr" style="opacity:.45">Character and buildings: KayKit (Kay Lousberg) · CC0 1.0</p>
 </div>
 
 <div class="screen hide" id="calib">
@@ -877,6 +878,7 @@ function scrollScenery(dz, dt){
   pools.props.forEach(p => {
     p.g.position.z += dz;
     if (p.g.position.z > 14) p.g.position.z -= RECYCLE;
+    if (p.type === 'lamp') p.g.visible = p.g.position.z < 2;
   });
   pools.streaks.forEach(m => {
     m.position.z += dz * m.userData.v * 1.6;
@@ -1248,7 +1250,7 @@ async function beginWithCamera(){
 
 /* ---------------- boot ---------------- */
 (async function boot(){
-  document.getElementById('ver').textContent = 'نسخة ' + VERSION + ' · 3D';
+  document.getElementById('ver').textContent = 'v' + VERSION + ' · 3D';
   say('بنجهز اللعبة…', true);
   buildScene();
   buildTemplates();
