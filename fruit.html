@@ -77,7 +77,7 @@
 
 <div class="hud">
   <div class="score"><span id="score">0</span><small>نقاط</small></div>
-  <div class="right"><div class="lives" id="lives">❤❤❤</div><div class="wave" id="wave">الموجة 1</div><div class="best" id="best">أفضل: 0</div></div>
+  <div class="right"><div class="lives" id="lives">❤❤❤❤❤</div><div class="wave" id="wave">الموجة 1</div><div class="best" id="best">أفضل: 0</div></div>
 </div>
 <div class="combo" id="comboEl"></div>
 <div class="bottom">
@@ -93,6 +93,7 @@
     <div class="kicker">نموذج تالت · حركة الإيد</div>
     <h1>قطّع الفاكهة</h1>
     <div class="en">FRUIT SLICE</div>
+    <div class="en" id="ver">نسخة 2</div>
     <p class="lead">الفاكهة بتطير من تحت لفوق. مرّر إيدك بسرعة عليها قدام الكاميرا، وهي هتتقطع نصين وانت تكسب نقاط. خلي بالك من القنابل.</p>
     <div class="spells">
       <div class="spell"><div class="ic">✋</div><div class="tx"><b>مرّر بسرعة</b><span>الحركة هي السكينة</span></div></div>
@@ -101,7 +102,7 @@
       <div class="spell"><div class="ic">⭐</div><div class="tx"><b>فاكهة دهبي</b><span>تلات أضعاف النقاط</span></div></div>
     </div>
     <button class="btn" id="startBtn" type="button">ابدأ</button>
-    <div class="hint">٣ قلوب بس: الفاكهة اللي تفوتك من غير ما تقطعها تخسرك قلب، والقنبلة كمان. صورتك مش بتظهر على الشاشة — الكاميرا بتتابع إيدك بس. مفيش كاميرا؟ اسحب بإيدك على الشاشة بالماوس أو بالصباع.</div>
+    <div class="hint">٥ قلوب: الفاكهة اللي تفوتك من غير ما تقطعها تخسرك قلب، والقنبلة كمان. صورتك مش بتظهر على الشاشة — الكاميرا بتتابع إيدك بس. مفيش كاميرا؟ اسحب بإيدك على الشاشة بالماوس أو بالصباع.</div>
   </div>
 </div>
 
@@ -163,7 +164,7 @@ const S = {
   phase: 'idle',
   mode: 'pointer',
   score: 0, bestCombo: 1, combo: 1, comboTimer: 0,
-  lives: 3, wave: 1, sliced: 0, missed: 0, best: 0, goldens: 0,
+  lives: 5, wave: 1, sliced: 0, missed: 0, best: 0, goldens: 0,
   t: 0, spawnAcc: 0,
   fruits: [], halves: [], parts: [], rings: [], pops: [],
   cursor: { x: 0, y: 0, px: 0, py: 0, pt: 0, seen: 0, has: false },
@@ -533,7 +534,7 @@ function hitFruit(f, ang){
       r: f.r, life: 1.6
     });
   }
-  const wave = 1 + Math.floor(S.score / 180);
+  const wave = 1 + Math.floor(S.score / 300);
   if (wave !== S.wave){ S.wave = wave; waveEl.textContent = 'الموجة ' + wave; }
 }
 
@@ -563,7 +564,7 @@ function burst(x, y, color, count){
 function bottomLine(){ return H - Math.max(96 * U, H * 0.12); }
 
 function spawnOne(forceKind){
-  const bombChance = Math.min(0.24, 0.08 + S.wave * 0.015);
+  const bombChance = Math.min(0.12, 0.05 + S.wave * 0.01);
   const bomb = forceKind === 'bomb' ? true : (forceKind ? false : Math.random() < bombChance);
   const golden = !bomb && Math.random() < 0.09;
   const kind = golden ? KINDS[KINDS.length - 1] : KINDS[Math.floor(Math.random() * (KINDS.length - 1))];
@@ -572,8 +573,8 @@ function spawnOne(forceKind){
   const r = (66 + Math.random() * 16) * U;
 
   // each fruit gets its own gravity, so some arc slow and floaty, others whip across fast
-  const waveSpeed = 1 + (S.wave - 1) * 0.07;
-  const g = H * (0.85 + Math.random() * 1.35) * waveSpeed;
+  const waveSpeed = 1 + (S.wave - 1) * 0.03;
+  const g = H * (0.85 + Math.random() * 1.35) * 0.25 * waveSpeed;
   const apex = H * (0.52 + Math.random() * 0.34);
   const vy = -Math.sqrt(2 * g * apex);
   const flight = (2 * Math.abs(vy)) / g;
@@ -600,23 +601,23 @@ function spawnOne(forceKind){
 }
 
 function spawnWaveTick(dt){
-  const interval = Math.max(0.66, 1.6 - S.wave * 0.1);
+  const interval = Math.max(1.7, 3.2 - S.wave * 0.1);
   S.spawnAcc += dt;
   if (S.spawnAcc < interval) return;
   S.spawnAcc = 0;
-  const n = 1 + (Math.random() < Math.min(0.45, S.wave * 0.07) ? 1 : 0);
+  const n = 1 + (Math.random() < Math.min(0.2, S.wave * 0.03) ? 1 : 0);
   for (let i = 0; i < n; i++) spawnOne();
 }
 
 /* ---------- game flow ---------- */
 function resetGame(){
   S.score = 0; S.combo = 1; S.bestCombo = 1; S.comboTimer = 0; S.lastSlice = -9;
-  S.lives = 3; S.wave = 1; S.sliced = 0; S.missed = 0; S.t = 0; S.spawnAcc = 0;
+  S.lives = 5; S.wave = 1; S.sliced = 0; S.missed = 0; S.t = 0; S.spawnAcc = 0;
   S.fruits = []; S.halves = []; S.parts = []; S.rings = []; S.pops = []; S.trail = [];
   S.shake = 0; S.hurt = 0; S.flash = 0;
   S.cursor.has = false;
   scoreEl.textContent = '0';
-  livesEl.textContent = '❤❤❤';
+  livesEl.textContent = '❤❤❤❤❤';
   waveEl.textContent = 'الموجة 1';
 }
 
