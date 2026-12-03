@@ -150,7 +150,7 @@
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
   <p class="small credit" id="creditStart">اللعبة دي من إبداع شحيبر</p>
-  <p class="small" id="ver" dir="ltr">v10 · 3D</p>
+  <p class="small" id="ver" dir="ltr">v11 · 3D</p>
   <p class="small" dir="ltr" style="opacity:.45">Character and buildings: KayKit (Kay Lousberg) · CC0 1.0</p>
 </div>
 
@@ -182,11 +182,11 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    always work as fallback. Camera picture is never drawn.
    Models: KayKit (Kay Lousberg), CC0 1.0.
    ============================================================ */
-const VERSION = '10';
+const VERSION = '11';
 const LANES = [-2.4, 0, 2.4];
 const JUMP_DUR = 0.72, JUMP_H = 2.5;
 const SLIDE_DUR = 0.78;
-const BASE_SPEED = 14, MAX_SPEED = 30;
+const BASE_SPEED = 12, MAX_SPEED = 24;
 /* names for the letter hunt: one is picked at random each run */
 const NAMES = ['جودي', 'ملك', 'مريم'];          // one run goes through all three, in this order
 
@@ -890,7 +890,7 @@ function updateDots(){
 const SPAWN_Z = -120;
 function spawnRow(){
   const free = [0, 1, 2];
-  const count = Math.random() < 0.12 ? 0 : (Math.random() < 0.12 ? 2 : 1);   // kid-friendly: mostly one at a time
+  const count = Math.random() < 0.3 ? 0 : (Math.random() < 0.05 ? 2 : 1);   // kid-friendly: mostly one at a time
   const used = [];
   for (let i = 0; i < count; i++){
     const idx = Math.floor(Math.random() * free.length);
@@ -1041,7 +1041,7 @@ function resetGame(){
   S.bonus = 0; pickName();
   S.lane = 1; S.x = 0; S.jumpT = -1; S.slideT = -1;
   S.speed = BASE_SPEED; S.dist = 0; S.coins = 0; S.score = 0;
-  S.spawnAt = 0.9; S.over = false;
+  S.spawnAt = 2.2; S.over = false;
   el.score.textContent = '0'; el.coins.textContent = '0';
   updateDots();
   player.root.position.set(0, 0, 0);
@@ -1083,11 +1083,11 @@ function frame(now){
     if (S.vlNext < VLINES.length && S.dist > VLINES[S.vlNext][1] && performance.now() > S.voiceBusy && !document.getElementById('celebrate').classList.contains('on')){
       playClip(VLINES[S.vlNext][0]); S.vlNext++; S.voiceBusy = performance.now() + 5000;   // 5 s apart so nothing overlaps, each once per run
     }
-    S.speed = Math.min(MAX_SPEED, BASE_SPEED + clock * 0.1 + S.dist * 0.0012);
+    S.speed = Math.min(MAX_SPEED, BASE_SPEED + clock * 0.06 + S.dist * 0.0007);
     if (S.jumpT >= 0){ S.jumpT += dt; if (S.jumpT > JUMP_DUR) S.jumpT = -1; }
     if (S.slideT >= 0){ S.slideT += dt; if (S.slideT > SLIDE_DUR) S.slideT = -1; }
     S.spawnAt -= dt;
-    if (S.spawnAt <= 0){ spawnRow(); S.spawnAt = Math.max(0.9, 1.5 - S.speed * 0.014); }
+    if (S.spawnAt <= 0){ spawnRow(); S.spawnAt = Math.max(1.7, 2.4 - S.speed * 0.02); }
     updateWorld(dt);
     S.score = S.dist + S.coins * 10 + (S.bonus || 0);
     el.score.textContent = Math.floor(S.score);
@@ -1449,4 +1449,4 @@ window.__run = {
 };
 </script>
 </body>
-</html>
+ </html>
