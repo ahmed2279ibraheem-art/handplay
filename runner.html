@@ -164,7 +164,7 @@
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
   <p class="small credit" id="creditStart">اللعبة دي من إبداع شحيبر</p>
-  <p class="small" id="ver" dir="ltr">v12 · 3D</p>
+  <p class="small" id="ver" dir="ltr">v13 · 3D</p>
   <p class="small" dir="ltr" style="opacity:.45">Buildings and street lamps: KayKit City Builder Bits (Kay Lousberg) · CC0 1.0</p>
 </div>
 
@@ -196,7 +196,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    always work as fallback. Camera picture is never drawn.
    Models: KayKit (Kay Lousberg), CC0 1.0.
    ============================================================ */
-const VERSION = '12';
+const VERSION = '13';
 const LANES = [-2.4, 0, 2.4];
 const JUMP_DUR = 0.72, JUMP_H = 2.5;
 const SLIDE_DUR = 0.78;
@@ -695,7 +695,7 @@ function startBossApproach(){
 }
 function bossMsg(t, cls){ const b = document.getElementById('bossMsg'); b.textContent = t; b.className = 'on ' + cls; }
 function startBoss(){
-  S.phase = 'boss'; S.bossT = 0;
+  S.phase = 'boss'; S.bossT = 0; updateGoal();
   const need = TARGETS[Math.min(NM.idx, 2)];
   S.bossWin = (S.stageCoins || 0) >= need;
   S.bossMiss = need - (S.stageCoins || 0);
