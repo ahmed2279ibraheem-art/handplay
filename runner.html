@@ -159,12 +159,12 @@
     <div>اقفز → تنط فوق الحاجز</div>
     <div>انزل بجسمك → تزحلق تحت البوابة</div>
   </div>
-  <div id="picker"><button class="pcard" data-id="maryam"><img id="pv-maryam" alt="" src="pick-maryam.jpg"><span>مريم</span></button><button class="pcard" data-id="malak"><img id="pv-malak" alt="" src="pick-malak.jpg"><span>ملك</span></button><button class="pcard" data-id="judy"><img id="pv-judy" alt="" src="pick-judy.jpg"><span>جودي</span></button></div>
+  <div id="picker"><button class="pcard" data-id="maryam"><img id="pv-maryam" alt="" src="pick-maryam.jpg?v=15"><span>مريم</span></button><button class="pcard" data-id="malak"><img id="pv-malak" alt="" src="pick-malak.jpg?v=15"><span>ملك</span></button><button class="pcard" data-id="judy"><img id="pv-judy" alt="" src="pick-judy.jpg?v=15"><span>جودي</span></button></div>
   <button class="btn" id="startBtn">يلا نلعب</button>
   <button class="btn ghost" id="kbBtn">العب بالكيبورد من غير كاميرا</button>
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
-  <p class="small" id="ver" dir="ltr">v14 · 3D</p>
+  <p class="small" id="ver" dir="ltr">v15 · 3D</p>
   <p class="small" dir="ltr" style="opacity:.45">Buildings and street lamps: KayKit City Builder Bits (Kay Lousberg) · CC0 1.0</p>
 </div>
 
@@ -177,7 +177,7 @@
 </div>
 
 <div class="screen hide" id="over">
-  <img id="overPic" alt="" src="pick-maryam.jpg">
+  <img id="overPic" alt="" src="pick-maryam.jpg?v=15">
   <h1 id="overTitle">خلصت الجولة</h1>
   <p class="big" id="overScore">0</p>
   <p id="overName" class="big" style="font-size:22px"></p>
@@ -197,7 +197,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    always work as fallback. Camera picture is never drawn.
    Models: KayKit (Kay Lousberg), CC0 1.0.
    ============================================================ */
-const VERSION = '14';
+const VERSION = '15';
 const LANES = [-2.4, 0, 2.4];
 const JUMP_DUR = 0.72, JUMP_H = 2.5;
 const SLIDE_DUR = 0.78;
@@ -594,7 +594,7 @@ function loadGirlGLB(id){
   const rec = GIRLS[id] = { state: 'loading' };
   rec.p = new Promise(res => {
     const to = setTimeout(() => { if (rec.state === 'loading'){ rec.state = 'failed'; res(rec); } }, 30000);
-    glbL.load(id + '.glb?v=14', g => {
+    glbL.load(id + '.glb?v=15', g => {
       try {
         clearTimeout(to);
         const model = g.scene;
@@ -630,7 +630,7 @@ function setCharacter(id){
   const rec0 = GIRLS[id];
   if (rec0 && rec0.state === 'ready') useGirlGLB(rec0);
   else loadGirlGLB(id).then(r => { if (S.charId === id && r.state === 'ready') useGirlGLB(r); });
-  const op = document.getElementById('overPic'); if (op) op.src = 'pick-' + id + '.jpg';
+  const op = document.getElementById('overPic'); if (op) op.src = 'pick-' + id + '.jpg?v=15';
   try { localStorage.setItem('neondash_char', id); } catch (e) {}
   document.querySelectorAll('.pcard').forEach(b => b.classList.toggle('sel', b.dataset.id === id));
 }
@@ -1767,4 +1767,4 @@ window.__run = {
 };
 </script>
 </body>
-             </html>
+                                                           </html>
