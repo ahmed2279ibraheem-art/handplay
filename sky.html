@@ -120,7 +120,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-const VERSION = '1';
+const VERSION = '2';
 const $ = id => document.getElementById(id);
 const TARGETS = [8, 8, 10];
 const STAGE_LEN = 640;          // metres per stage before the boss
@@ -178,7 +178,7 @@ const loadGLB = url => new Promise((res, rej) => glbL.load(url, res, undefined, 
 function fixMats(root){ root.traverse(o => { if (o.isMesh){ o.frustumCulled = false; const m = o.material; if (m){ m.metalness = 0; m.roughness = 0.8; } } }); }
 
 const rig = new THREE.Group(); scene.add(rig);           // moves with the player (x, bob, roll)
-const dragonHolder = new THREE.Group(); dragonHolder.rotation.y = Math.PI; rig.add(dragonHolder);   // GLB faces +Z, game flies toward -Z
+const dragonHolder = new THREE.Group(); rig.add(dragonHolder);   // dragon GLB faces -Z, same as the flight direction
 const DR = { ok: false, mixer: null, actions: {}, cur: '', socket: null, mouth: new THREE.Object3D(), len: 4.6 };
 let girlRec = null, girlHolder = new THREE.Group();
 const GIRLS = {};
@@ -239,7 +239,7 @@ async function attachGirl(){
   const id = S.charId, rec = await loadGirl(id);
   if (id !== S.charId || !DR.socket) return;
   if (girlHolder.parent) girlHolder.parent.remove(girlHolder);
-  girlHolder = new THREE.Group();
+  girlHolder = new THREE.Group(); girlHolder.rotation.y = Math.PI;   // the socket frame faces +Z, so turn her to face the flight direction
   const inv = 1 / (DR.scale || 1);
   girlHolder.scale.setScalar(inv * 2.0);                // girl is 1.0 m native -> ~2.0 world units tall
   if (rec.state === 'ready'){ girlHolder.add(rec.wrap); rec.mixer.stopAllAction(); const a = rec.actions['idle'] || Object.values(rec.actions)[0]; if (a) a.reset().play(); girlRec = rec; }
@@ -465,7 +465,7 @@ function update(dt, now){
   if (playing){ dragonAnim(S.stopped || S.phase === 'boss' ? 'glide' : 'flap'); }
   if (DR.mixer) DR.mixer.update(dt); if (girlRec && girlRec.mixer) girlRec.mixer.update(dt);
   /* camera */
-  camera.position.set(P.x * 0.55, 3.0, 7.4); camera.lookAt(P.x * 0.7, 0.5, -14);
+  camera.position.set(P.x * 0.55, 5.4, 8.6); camera.lookAt(P.x * 0.7, -0.8, -16);
   /* scrolling world */
   const adv = Math.max(S.speed, S.phase === 'play' ? 3 : 0) * dt;
   clouds.forEach(c => { c.position.z += (S.speed * 0.8 + 2) * dt; if (c.position.z > 40) placeCloud(c, true); });
@@ -473,7 +473,7 @@ function update(dt, now){
   S.fireAcc = (S.fireAcc || 0) + dt;
   const fr = 1 / CHARS[S.charId].rate;
   if (fire && allowFire){ S.firing = true; while (S.fireAcc >= fr){ S.fireAcc -= fr; shoot(); } emitFlame(); emitFlame(); } else { S.firing = false; S.fireAcc = Math.min(S.fireAcc, fr); }
-  flames.forEach(f => { if (f.life > 0){ f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.position.x += (P.x - f.s.position.x) * 0; const k = 1 - f.life / f.max; f.s.scale.setScalar(0.6 + k * 3.0); f.s.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) f.s.visible = false; } });
+  flames.forEach(f => { if (f.life > 0){ f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.position.x += (P.x - f.s.position.x) * 0; const k = 1 - f.life / f.max; f.s.scale.setScalar(1.0 + k * 3.6); f.s.material.opacity = Math.min(1, Math.max(0, f.life / f.max) * 1.6); if (f.life <= 0) f.s.visible = false; } });
   bullets.forEach(b => { b.m.position.z += b.vz * dt; b.life -= dt; });
   for (let i = bullets.length - 1; i >= 0; i--){ const b = bullets[i];
     let used = false;
@@ -568,14 +568,14 @@ function frame(now){
   detectHand(now); fpsGuard(Math.max((now - (frame.p || now)) / 1000, 0.001), now); frame.p = now;
   if (S.phase === 'start' || S.phase === 'over' || S.phase === 'ready'){
     S.t += dt; clouds.forEach(c => { c.position.z += 6 * dt; if (c.position.z > 40) placeCloud(c, true); });
-    rig.position.y = Math.sin(S.t * 2) * 0.2; camera.position.set(0, 3.0, 7.4); camera.lookAt(0, 0.5, -14);
+    rig.position.y = Math.sin(S.t * 2) * 0.2; camera.position.set(0, 5.4, 8.6); camera.lookAt(0, -0.8, -16);
     if (DR.mixer) DR.mixer.update(dt); if (girlRec && girlRec.mixer) girlRec.mixer.update(dt);
     if (S.phase === 'start' || S.phase === 'over') {}
   } else { const n = S.steps || 1; for (let i = 0; i < n; i++) update(dt, now); }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-window.__sky = { S, P, hand, DR, enemies, coins, bullets, boss: () => boss, startGame, startStage, setChar, TARGETS, CHARS, THREE, scene, rig, camera,
+window.__sky = { spawn: (x, z) => { spawnEnemy(); const e = enemies[enemies.length - 1]; e.g.position.set(x == null ? P.x : x, 0, z == null ? -26 : z); e.x = e.x; e.y = 0; e.vz = -S.speed; e.hp = 6; e.testHold = 1; return e; }, S, P, hand, DR, enemies, flames, coins, bullets, boss: () => boss, startGame, startStage, setChar, TARGETS, CHARS, THREE, scene, rig, camera,
   setHand: (o) => { hand.override = o; }, info: () => ({ phase: S.phase, stage: S.stage, gold: S.gold, score: S.score | 0, dist: S.dist | 0, x: +P.x.toFixed(2), enemies: enemies.length, boss: boss ? Math.round(boss.hp) : null, dragon: DR.ok, clips: DR.clipNames, nativeSize: DR.nativeSize, scale: DR.scale, socket: !!DR.socket, girl: girlRec ? girlRec.state : 'none', fps: Math.round(fpsEMA) }) };
 </script>
 </body>
