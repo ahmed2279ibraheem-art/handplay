@@ -119,8 +119,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
 
-const VERSION = '2';
+const VERSION = '3';
 const $ = id => document.getElementById(id);
 const TARGETS = [8, 8, 10];
 const STAGE_LEN = 640;          // metres per stage before the boss
@@ -168,6 +169,12 @@ function placeCloud(c, far){
   c.scale.setScalar(0.8 + Math.random() * 1.6);
 }
 for (let i = 0; i < 46; i++){ const c = makeCloud(); placeCloud(c, false); scene.add(c); clouds.push(c); }
+const islands = [], HOUSES = ['house3.glb', 'house4.glb', 'house5.glb'];
+function placeIsland(c, far){ const side = Math.random() < 0.5 ? -1 : 1; c.position.set(side * (17 + Math.random() * 22), -4 + Math.random() * 8, far ? -300 - Math.random() * 40 : -300 + Math.random() * 330); }
+function loadIslands(){ HOUSES.forEach((h, i) => loadGLB(h + '?v=3').then(g => { fixMats(g.scene);
+  for (let k = 0; k < 3; k++){ const grp = new THREE.Group(), m = skelClone(g.scene), sc = 8 + Math.random() * 3; m.scale.setScalar(sc); m.position.y = 0.4; m.rotation.y = Math.PI;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(sc * 0.75, sc * 0.45, 1.6, 10), cloudMat); base.position.y = -0.4; grp.add(base); grp.add(m);
+    placeIsland(grp, false); scene.add(grp); islands.push(grp); } }).catch(e => console.warn('house failed', h))); }
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ color: 0xf2f9ff, transparent: true, opacity: 0.75, fog: true }));
 sea.rotation.x = -Math.PI / 2; sea.position.y = -34; scene.add(sea);
 
@@ -214,8 +221,9 @@ function dragonAnim(name){
   if (!DR.mixer || DR.cur === name) return; const a = DR.actions[name]; if (!a) return;
   const old = DR.actions[DR.cur]; a.reset().play(); if (old) old.crossFadeTo(a, 0.25, false); DR.cur = name;
 }
-async function loadGirl(id){
-  if (GIRLS[id]) return GIRLS[id];
+const GIRLP = {};
+function loadGirl(id){ return GIRLP[id] || (GIRLP[id] = loadGirl0(id)); }
+async function loadGirl0(id){
   const rec = GIRLS[id] = { state: 'loading' };
   try {
     const g = await loadGLB(id + '.glb?v=15');
@@ -224,7 +232,7 @@ async function loadGirl(id){
     const mixer = new THREE.AnimationMixer(m), actions = {};
     g.animations.forEach(c => { actions[c.name.toLowerCase()] = mixer.clipAction(c); });
     Object.assign(rec, { wrap, mixer, actions, state: 'ready' });
-  } catch (e) { rec.state = 'failed'; }
+  } catch (e) { rec.state = 'failed'; console.warn('girl failed', id, e && e.message); }
   return rec;
 }
 function placeholderWeapon(id){
@@ -248,13 +256,27 @@ async function attachGirl(){
   DR.socket.add(girlHolder);
   DR.muzzleLocal = new THREE.Vector3(0.22, 0.62, -0.18 + (wp.userData.muzzleZ || -0.3));
 }
-loadDragon();
+loadDragon(); loadIslands();
 ['maryam', 'malak', 'judy'].forEach(id => loadGirl(id));
 
 /* ---------------- placeholders for enemies / boss (real models swap in here) ---------------- */
 const ballGeo = new THREE.SphereGeometry(1, 20, 14), eyeGeo = new THREE.SphereGeometry(0.28, 10, 8), pupGeo = new THREE.SphereGeometry(0.13, 8, 6);
 const matEye = new THREE.MeshLambertMaterial({ color: 0xffffff }), matPup = new THREE.MeshLambertMaterial({ color: 0x111111 });
-function makeEnemy(color){
+const MON = { ok: false, scene: null, clips: null };
+loadGLB('monster2.glb?v=3').then(g => { fixMats(g.scene); MON.scene = g.scene; MON.clips = g.animations; MON.ok = true; }).catch(e => console.warn('monster failed', e));
+const mixers = [];
+function makeEnemy(color, big){
+  if (MON.ok){
+    const g = new THREE.Group(), inner = new THREE.Group(), m = skelClone(MON.scene); fixMats(m);
+    m.rotation.y = Math.PI;                       // monster faces -Z natively; it flies toward the camera (+Z)
+    m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); if (color && big && color !== 0x7a2cff) o.material.color.multiplyScalar(0.6).lerp(new THREE.Color(0xff4040), 0.35); } });
+    inner.add(m); inner.position.y = -0.5; g.add(inner);
+    const mx = new THREE.AnimationMixer(m); const clip = MON.clips.find(c => /idle/i.test(c.name)) || MON.clips[0]; if (clip) mx.clipAction(clip).play();
+    mx.update(Math.random() * 2); g.userData.mixer = mx; g.userData.body = inner; g.userData.model = true; return g;
+  }
+  return makeEnemyBall(color);
+}
+function makeEnemyBall(color){
   const g = new THREE.Group(), body = new THREE.Mesh(ballGeo, new THREE.MeshLambertMaterial({ color: color || 0x9b4dff }));
   g.add(body);
   for (const sx of [-0.38, 0.38]){ const e = new THREE.Mesh(eyeGeo, matEye); e.position.set(sx, 0.25, 0.82); g.add(e); const p = new THREE.Mesh(pupGeo, matPup); p.position.set(sx, 0.25, 1.04); g.add(p); }
@@ -418,7 +440,7 @@ function endGame(win){
 }
 function spawnEnemy(){
   const e = makeEnemy(); const x = (Math.random() * 2 - 1) * XMAX, y = (Math.random() - .5) * 1.2;
-  e.position.set(x, y, -170); e.scale.setScalar(1.1); scene.add(e);
+  e.position.set(x, y, -170); e.scale.setScalar(e.userData.model ? 2.6 : 1.1); scene.add(e);
   enemies.push({ g: e, x, y, hp: 2, vz: 8 + Math.random() * 6, hit: 0, ph: Math.random() * 6 });
 }
 function spawnCoinRow(){
@@ -426,9 +448,9 @@ function spawnCoinRow(){
   for (let i = 0; i < n; i++){ const m = new THREE.Mesh(coinGeo, coinMat); m.position.set(x, 0.1, -170 - i * 7); scene.add(m); coins.push({ m, x }); }
 }
 function spawnBoss(){
-  const g = makeEnemy(0x7a2cff); g.scale.setScalar(4.2); g.position.set(0, 0.5, -90); scene.add(g);
+  const bossRed = S.gold < TARGETS[S.stage]; const g = makeEnemy(bossRed ? 0xb34a4a : 0x7a2cff, bossRed); g.scale.setScalar(g.userData.model ? 9 : 4.2); g.position.set(0, 0.5, -90); scene.add(g);
   const need = TARGETS[S.stage]; boss = { g, hp: S.gold >= need ? 24 + S.stage * 6 : 9999, max: S.gold >= need ? 24 + S.stage * 6 : 9999, vulnerable: S.gold >= need, t: 0, x: 0, dive: false };
-  if (!boss.vulnerable) g.userData.body.material.color.set(0xb34a4a);
+  if (!boss.vulnerable && g.userData.body.material) g.userData.body.material.color.set(0xb34a4a);
   bossMsg(boss.vulnerable ? 'الوحش الكبير! اضربيه 🔥' : 'الوحش الكبير! عملاتنا ناقصة…', '');
 }
 function spawnArch(){
@@ -464,6 +486,8 @@ function update(dt, now){
   S.stopped = S.phase === 'play' && brake;
   if (playing){ dragonAnim(S.stopped || S.phase === 'boss' ? 'glide' : 'flap'); }
   if (DR.mixer) DR.mixer.update(dt); if (girlRec && girlRec.mixer) girlRec.mixer.update(dt);
+  enemies.forEach(en => { if (en.g.userData.mixer) en.g.userData.mixer.update(dt); }); if (boss && boss.g.userData.mixer) boss.g.userData.mixer.update(dt);
+  islands.forEach(c => { c.position.z += (S.speed * 0.8 + 2) * dt; c.rotation.y += 0; if (c.position.z > 50) placeIsland(c, true); });
   /* camera */
   camera.position.set(P.x * 0.55, 5.4, 8.6); camera.lookAt(P.x * 0.7, -0.8, -16);
   /* scrolling world */
@@ -509,7 +533,7 @@ function update(dt, now){
     boss.t += dt; const bz = boss.g.position.z;
     if (boss.hitT > 0){ boss.hitT -= dt; boss.g.userData.body.scale.setScalar(1.08); } else boss.g.userData.body.scale.setScalar(1);
     if (!boss.dive){
-      boss.g.position.z += (-30 - bz) * Math.min(1, dt * 1.2); boss.g.position.x = Math.sin(boss.t * 1.2) * 4.5; boss.g.position.y = 0.6 + Math.sin(boss.t * 2) * 0.5;
+      boss.g.position.z += (-24 - bz) * Math.min(1, dt * 1.2); boss.g.position.x = Math.sin(boss.t * 1.2) * 4.5; boss.g.position.y = 0.6 + Math.sin(boss.t * 2) * 0.5;
       if (!boss.vulnerable && boss.t > 5){ boss.dive = true; bossMsg('الوحش غلبنا 😢 ناقص ' + (TARGETS[S.stage] - S.gold) + ' عملة', 'lose'); }
       if (boss.vulnerable && boss.hp <= 0){ bossWon(); }
     } else {
@@ -575,7 +599,7 @@ function frame(now){
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-window.__sky = { spawn: (x, z) => { spawnEnemy(); const e = enemies[enemies.length - 1]; e.g.position.set(x == null ? P.x : x, 0, z == null ? -26 : z); e.x = e.x; e.y = 0; e.vz = -S.speed; e.hp = 6; e.testHold = 1; return e; }, S, P, hand, DR, enemies, flames, coins, bullets, boss: () => boss, startGame, startStage, setChar, TARGETS, CHARS, THREE, scene, rig, camera,
+window.__sky = { spawn: (x, z) => { spawnEnemy(); const e = enemies[enemies.length - 1]; e.g.position.set(x == null ? P.x : x, 0, z == null ? -26 : z); e.x = e.x; e.y = 0; e.vz = -S.speed; e.hp = 6; e.testHold = 1; return e; }, S, P, hand, DR, enemies, flames, islands, MON, coins, bullets, boss: () => boss, startGame, startStage, setChar, TARGETS, CHARS, THREE, scene, rig, camera,
   setHand: (o) => { hand.override = o; }, info: () => ({ phase: S.phase, stage: S.stage, gold: S.gold, score: S.score | 0, dist: S.dist | 0, x: +P.x.toFixed(2), enemies: enemies.length, boss: boss ? Math.round(boss.hp) : null, dragon: DR.ok, clips: DR.clipNames, nativeSize: DR.nativeSize, scale: DR.scale, socket: !!DR.socket, girl: girlRec ? girlRec.state : 'none', fps: Math.round(fpsEMA) }) };
 </script>
 </body>
