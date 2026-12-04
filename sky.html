@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7cc4ff">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<link rel="icon" href="data:,">
+<title>سباق السماء — Sky Dash</title>
+<style>
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; overflow:hidden; background:#7cc4ff; }
+  body{ font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; color:#10244a; user-select:none; touch-action:none; -webkit-user-select:none; }
+  #v{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; left:-10px; top:-10px; }
+  #c{ position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
+  .top{ position:absolute; top:calc(10px + env(safe-area-inset-top)); left:0; right:0; display:flex; justify-content:space-between; padding:0 14px; gap:10px; align-items:flex-start; }
+  .pill{ background:rgba(255,255,255,.78); border:2px solid rgba(40,110,200,.35); border-radius:16px; padding:8px 14px; font-weight:800; font-size:16px; box-shadow:0 6px 18px rgba(0,40,100,.2); }
+  .pill small{ display:block; font-size:11px; font-weight:700; opacity:.65; }
+  .stats{ display:flex; gap:8px; flex-wrap:wrap; }
+  .btns{ display:flex; gap:8px; pointer-events:auto; }
+  .tbtn{ background:rgba(255,255,255,.78); border:2px solid rgba(40,110,200,.35); color:#10244a; border-radius:14px; min-width:46px; min-height:42px; display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; font-family:inherit; font-weight:800; }
+  #goal{ position:fixed; left:50%; transform:translateX(-50%); top:84px; z-index:6; direction:rtl; text-align:center; pointer-events:none; white-space:nowrap; background:rgba(255,255,255,.85); border:2px solid #ffb300; border-radius:14px; padding:6px 14px; font-weight:800; font-size:16px; }
+  #goal .gbar{ height:12px; background:#0002; border-radius:8px; margin-top:5px; overflow:hidden; }
+  #goal .gbar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,#ffd23f,#ffb300); transition:width .25s; }
+  #goal.ok{ border-color:#2ecc71; } #goal.ok .gbar i{ background:#2ecc71; }
+  #bossMsg{ position:fixed; left:0; right:0; top:30%; z-index:15; text-align:center; font:900 34px/1.3 system-ui; color:#fff; text-shadow:0 3px 0 #0a3d91,0 0 18px #0a3d91; direction:rtl; pointer-events:none; display:none; padding:0 14px; }
+  #bossMsg.on{ display:block; } #bossMsg.win{ color:#b6ffc9; } #bossMsg.lose{ color:#ffb0b0; }
+  #hint{ position:fixed; left:0; right:0; bottom:calc(120px + env(safe-area-inset-bottom)); text-align:center; z-index:6; pointer-events:none; font-weight:800; font-size:20px; color:#fff; text-shadow:0 2px 6px #0a3d91; }
+  #status{ position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:9; text-align:center; font-size:15px; font-weight:700; color:#10244a; background:rgba(255,255,255,.9); border-radius:14px; padding:10px 16px; max-width:86vw; line-height:1.6; display:none; }
+  #status.on{ display:block; }
+  .ctl{ position:fixed; z-index:7; bottom:calc(18px + env(safe-area-inset-bottom)); width:92px; height:92px; border-radius:50%; border:4px solid #fff; font:900 18px system-ui; color:#fff; display:none; align-items:center; justify-content:center; touch-action:none; }
+  body.touch .ctl{ display:flex; }
+  #fireBtn{ right:18px; background:radial-gradient(circle at 35% 30%,#ff9a4d,#e53b1c); box-shadow:0 6px 16px rgba(0,0,0,.3); }
+  #brakeBtn{ left:18px; background:radial-gradient(circle at 35% 30%,#7fb6ff,#2f6fe0); box-shadow:0 6px 16px rgba(0,0,0,.3); }
+  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:22px; text-align:center; background:radial-gradient(120% 90% at 50% 0%,rgba(90,160,255,.75) 0%,rgba(30,70,160,.82) 100%); color:#fff; overflow-y:auto; }
+  .screen.hide{ display:none; }
+  .screen h1{ margin:0; font-size:34px; text-shadow:0 3px 0 #0a3d91; }
+  .screen h1 span{ display:block; font-size:14px; letter-spacing:3px; color:#bfe0ff; }
+  .screen p{ margin:0; max-width:380px; line-height:1.7; font-size:15px; font-weight:600; }
+  .screen p.small{ font-size:12px; opacity:.8; }
+  .big{ font-size:30px !important; font-weight:900 !important; }
+  .btn{ font:800 20px system-ui; padding:14px 34px; border-radius:30px; border:0; background:linear-gradient(#ffe066,#ffb300); color:#4a2c00; cursor:pointer; box-shadow:0 6px 0 #b27800; }
+  .btn.ghost{ background:rgba(255,255,255,.2); color:#fff; box-shadow:none; border:2px solid #fff8; font-size:15px; padding:10px 22px; }
+  .how{ display:flex; flex-direction:column; gap:6px; }
+  .how div{ background:rgba(255,255,255,.16); border-radius:14px; padding:7px 14px; font-size:14px; font-weight:700; }
+  #picker{ display:flex; gap:10px; justify-content:center; }
+  .pcard{ width:92px; background:rgba(255,255,255,.14); border:3px solid rgba(255,255,255,.35); border-radius:16px; padding:4px 2px 6px; color:#fff; font:800 15px system-ui; cursor:pointer; }
+  .pcard img{ width:76px; height:114px; object-fit:contain; border-radius:8px; display:block; margin:0 auto 2px; }
+  .pcard.sel{ border-color:#ffd23f; background:rgba(255,210,63,.25); transform:scale(1.06); }
+  #overPic{ height:140px; border-radius:14px; display:block; margin:0 auto; }
+  @media (max-height:720px){ .screen{ justify-content:flex-start; padding-top:12px; gap:8px; } .pcard img{ height:90px; width:60px; } }
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="top">
+    <div class="stats">
+      <div class="pill"><small>النقاط</small><span id="score">0</span></div>
+      <div class="pill"><small>أفضل</small><span id="best">0</span></div>
+      <div class="pill"><small>عملات</small><span id="gold">0</span></div>
+    </div>
+    <div class="btns">
+      <button class="tbtn" id="fsBtn" aria-label="fullscreen">⛶</button>
+      <button class="tbtn" id="muteBtn" aria-label="sound">🔊</button>
+    </div>
+  </div>
+</div>
+<div id="goal"><span id="goalTxt"></span><div class="gbar"><i id="goalBar"></i></div></div>
+<div id="bossMsg"></div>
+<div id="hint"></div>
+<div id="status"></div>
+<button class="ctl" id="brakeBtn">وقّف</button>
+<button class="ctl" id="fireBtn">نار!</button>
+
+<div class="screen" id="start">
+  <h1>سباق السماء<span>SKY DASH</span></h1>
+  <p>اركبي التنين وطيري فوق السحاب! اجمعي العملات وارمي الوحوش الطايرة.</p>
+  <div class="how">
+    <div>🖐 حرّكي إيدك يمين وشمال → التنين يلف</div>
+    <div>✊ اقفلي إيدك → التنين ينفخ نار وانتِ بتضربي</div>
+    <div>✋ افردي صوابعك كلها → التنين يقف</div>
+  </div>
+  <div id="picker">
+    <button class="pcard" data-id="maryam"><img alt="" src="pick-maryam.jpg?v=15"><span>مريم</span></button>
+    <button class="pcard" data-id="malak"><img alt="" src="pick-malak.jpg?v=15"><span>ملك</span></button>
+    <button class="pcard" data-id="judy"><img alt="" src="pick-judy.jpg?v=15"><span>جودي</span></button>
+  </div>
+  <button class="btn" id="startBtn">يلا نطير بالإيد</button>
+  <button class="btn ghost" id="touchBtn">العب باللمس من غير كاميرا</button>
+  <p class="small">الكاميرا لتتبع اليد بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال.</p>
+  <p class="small">⚠️ الوحوش الطايرة والأسلحة مؤقتة دلوقتي — الحقيقية هتوصل الليلة.</p>
+  <a href="runner.html" style="color:#fff;font-weight:800;font-size:15px;text-decoration:underline">⬅ ارجع للعبة الأرض</a>
+  <p class="small" id="ver" dir="ltr">sky v1</p>
+</div>
+
+<div class="screen hide" id="calib">
+  <h1>ارفعي إيدك<span>SHOW YOUR HAND</span></h1>
+  <p id="calibMsg">بنجهز الكاميرا…</p>
+  <button class="btn" id="goBtn">يلا نطير</button>
+  <button class="btn ghost" id="skipBtn">العب باللمس بدل الكاميرا</button>
+</div>
+
+<div class="screen hide" id="over">
+  <img id="overPic" alt="" src="pick-maryam.jpg?v=15">
+  <h1 id="overTitle">خلصت الجولة</h1>
+  <p class="big" id="overScore">0</p>
+  <p id="overMsg"></p>
+  <button class="btn" id="againBtn">تاني</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+const VERSION = '1';
+const $ = id => document.getElementById(id);
+const TARGETS = [8, 8, 10];
+const STAGE_LEN = 640;          // metres per stage before the boss
+const XMAX = 6.2;               // dragon lateral range
+const CRUISE = 22;              // forward speed (m/s)
+const CHARS = {
+  maryam: { name: 'مريم', color: 0x56d36b, rate: 3.2, dmg: 2, speed: 70, w: 'bow' },
+  malak:  { name: 'ملك',  color: 0xff8a2b, rate: 7.5, dmg: 1, speed: 95, w: 'akm' },
+  judy:   { name: 'جودي', color: 0xffd93a, rate: 4.8, dmg: 1, speed: 85, w: 'pistol' }
+};
+const S = { phase: 'start', charId: localStorage.getItem('skyChar') || 'maryam', stage: 0, gold: 0, score: 0, best: +(localStorage.getItem('skyBest') || 0),
+  dist: 0, speed: CRUISE, muted: localStorage.getItem('skyMute') === '1', handMode: false, bossWin: false, hp: 0, invul: 0, t: 0 };
+if (!CHARS[S.charId]) S.charId = 'maryam';
+
+/* ---------------- renderer / scene ---------------- */
+const LOW = /Android|iPhone|iPad/i.test(navigator.userAgent) && (navigator.hardwareConcurrency || 4) <= 4;
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !LOW, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1.25 : 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene();
+const gcv = document.createElement('canvas'); gcv.width = 8; gcv.height = 256; { const g = gcv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#3d93f2'); gr.addColorStop(0.55, '#8ccbff'); gr.addColorStop(1, '#e6f5ff'); g.fillStyle = gr; g.fillRect(0, 0, 8, 256); }
+const skyTex = new THREE.CanvasTexture(gcv); skyTex.colorSpace = THREE.SRGBColorSpace; scene.background = skyTex;
+scene.fog = new THREE.Fog(0xcfe8ff, 70, 300);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 500);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xa8c4e8, 1.6));
+const sun = new THREE.DirectionalLight(0xfff0d0, 2.4); sun.position.set(-6, 14, 8); scene.add(sun);
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 72 : 62; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* clouds */
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+const cloudGeo = new THREE.IcosahedronGeometry(1, 1);
+const clouds = [];
+function makeCloud(){
+  const g = new THREE.Group(); const n = 3 + (Math.random() * 3 | 0);
+  for (let i = 0; i < n; i++){ const m = new THREE.Mesh(cloudGeo, cloudMat); const s = 2.2 + Math.random() * 2.4; m.scale.set(s * 1.4, s * 0.8, s); m.position.set((i - n / 2) * 2.6, Math.random() * 1.2, Math.random() * 2); g.add(m); }
+  return g;
+}
+function placeCloud(c, far){
+  let x, y; do { x = (Math.random() - 0.5) * 120; y = -22 + Math.random() * 34; } while (Math.abs(x) < 11 && y > -5 && y < 6);
+  c.position.set(x, y, far ? -320 + Math.random() * 40 : -300 + Math.random() * 340);
+  c.scale.setScalar(0.8 + Math.random() * 1.6);
+}
+for (let i = 0; i < 46; i++){ const c = makeCloud(); placeCloud(c, false); scene.add(c); clouds.push(c); }
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ color: 0xf2f9ff, transparent: true, opacity: 0.75, fog: true }));
+sea.rotation.x = -Math.PI / 2; sea.position.y = -34; scene.add(sea);
+
+/* ---------------- models ---------------- */
+const dracoL = new DRACOLoader(); dracoL.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+const glbL = new GLTFLoader(); glbL.setDRACOLoader(dracoL);
+const loadGLB = url => new Promise((res, rej) => glbL.load(url, res, undefined, rej));
+function fixMats(root){ root.traverse(o => { if (o.isMesh){ o.frustumCulled = false; const m = o.material; if (m){ m.metalness = 0; m.roughness = 0.8; } } }); }
+
+const rig = new THREE.Group(); scene.add(rig);           // moves with the player (x, bob, roll)
+const dragonHolder = new THREE.Group(); dragonHolder.rotation.y = Math.PI; rig.add(dragonHolder);   // GLB faces +Z, game flies toward -Z
+const DR = { ok: false, mixer: null, actions: {}, cur: '', socket: null, mouth: new THREE.Object3D(), len: 4.6 };
+let girlRec = null, girlHolder = new THREE.Group();
+const GIRLS = {};
+
+/* fallback dragon (shown until the GLB arrives, or if it fails) */
+function fallbackDragon(){
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshLambertMaterial({ color: 0x4dbb6a }));
+  body.scale.set(0.9, 0.8, 2.2); g.add(body);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(5, 0.08, 1.6), new THREE.MeshLambertMaterial({ color: 0x2f8f4e })); wing.position.y = 0.3; g.add(wing);
+  const sock = new THREE.Object3D(); sock.position.set(0, 0.9, 0); g.add(sock); g.userData.socket = sock; return g;
+}
+async function loadDragon(){
+  try {
+    const g = await loadGLB('dragon.glb?v=1');
+    const root = g.scene; fixMats(root);
+    root.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(root), size = bb.getSize(new THREE.Vector3());
+    const longest = Math.max(size.x, size.z);
+    const k = DR.len / (size.z || longest || 1);
+    root.scale.multiplyScalar(k);
+    DR.nativeSize = size.toArray().map(v => +v.toFixed(2)); DR.scale = k;
+    DR.mixer = new THREE.AnimationMixer(root);
+    g.animations.forEach(c => { DR.actions[c.name.toLowerCase()] = DR.mixer.clipAction(c); });
+    root.traverse(o => { if (o.name === 'RiderSocket') DR.socket = o; });
+    DR.clipNames = Object.keys(DR.actions);
+    while (dragonHolder.children.length) dragonHolder.remove(dragonHolder.children[0]);
+    dragonHolder.add(root); DR.root = root; DR.ok = true;
+    dragonAnim('flap');
+    attachGirl();
+  } catch (e) { console.warn('dragon failed', e); const f = fallbackDragon(); dragonHolder.add(f); DR.socket = f.userData.socket; DR.root = f; attachGirl(); }
+}
+function dragonAnim(name){
+  if (!DR.mixer || DR.cur === name) return; const a = DR.actions[name]; if (!a) return;
+  const old = DR.actions[DR.cur]; a.reset().play(); if (old) old.crossFadeTo(a, 0.25, false); DR.cur = name;
+}
+async function loadGirl(id){
+  if (GIRLS[id]) return GIRLS[id];
+  const rec = GIRLS[id] = { state: 'loading' };
+  try {
+    const g = await loadGLB(id + '.glb?v=15');
+    const m = g.scene; fixMats(m);
+    const wrap = new THREE.Group(); wrap.add(m);
+    const mixer = new THREE.AnimationMixer(m), actions = {};
+    g.animations.forEach(c => { actions[c.name.toLowerCase()] = mixer.clipAction(c); });
+    Object.assign(rec, { wrap, mixer, actions, state: 'ready' });
+  } catch (e) { rec.state = 'failed'; }
+  return rec;
+}
+function placeholderWeapon(id){
+  const c = CHARS[id], w = new THREE.Group(), dark = new THREE.MeshLambertMaterial({ color: 0x2b2f3a }), col = new THREE.MeshLambertMaterial({ color: c.color });
+  const L = c.w === 'akm' ? 0.55 : c.w === 'bow' ? 0.5 : 0.28;
+  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, L), dark); barrel.position.z = -L / 2; w.add(barrel);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.08), col); tip.position.z = -L; w.add(tip);
+  if (c.w === 'bow'){ const arc = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 6, 16, Math.PI), col); arc.rotation.z = Math.PI / 2; arc.position.z = -0.1; w.add(arc); }
+  w.userData.muzzleZ = -L; return w;
+}
+async function attachGirl(){
+  const id = S.charId, rec = await loadGirl(id);
+  if (id !== S.charId || !DR.socket) return;
+  if (girlHolder.parent) girlHolder.parent.remove(girlHolder);
+  girlHolder = new THREE.Group();
+  const inv = 1 / (DR.scale || 1);
+  girlHolder.scale.setScalar(inv * 2.0);                // girl is 1.0 m native -> ~2.0 world units tall
+  if (rec.state === 'ready'){ girlHolder.add(rec.wrap); rec.mixer.stopAllAction(); const a = rec.actions['idle'] || Object.values(rec.actions)[0]; if (a) a.reset().play(); girlRec = rec; }
+  else { const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 4, 8), new THREE.MeshLambertMaterial({ color: CHARS[id].color })); p.position.y = 0.5; girlHolder.add(p); girlRec = null; }
+  const wp = placeholderWeapon(id); wp.position.set(0.22, 0.62, -0.18); wp.rotation.y = 0; girlHolder.add(wp); DR.weapon = wp;
+  DR.socket.add(girlHolder);
+  DR.muzzleLocal = new THREE.Vector3(0.22, 0.62, -0.18 + (wp.userData.muzzleZ || -0.3));
+}
+loadDragon();
+['maryam', 'malak', 'judy'].forEach(id => loadGirl(id));
+
+/* ---------------- placeholders for enemies / boss (real models swap in here) ---------------- */
+const ballGeo = new THREE.SphereGeometry(1, 20, 14), eyeGeo = new THREE.SphereGeometry(0.28, 10, 8), pupGeo = new THREE.SphereGeometry(0.13, 8, 6);
+const matEye = new THREE.MeshLambertMaterial({ color: 0xffffff }), matPup = new THREE.MeshLambertMaterial({ color: 0x111111 });
+function makeEnemy(color){
+  const g = new THREE.Group(), body = new THREE.Mesh(ballGeo, new THREE.MeshLambertMaterial({ color: color || 0x9b4dff }));
+  g.add(body);
+  for (const sx of [-0.38, 0.38]){ const e = new THREE.Mesh(eyeGeo, matEye); e.position.set(sx, 0.25, 0.82); g.add(e); const p = new THREE.Mesh(pupGeo, matPup); p.position.set(sx, 0.25, 1.04); g.add(p); }
+  g.userData.body = body; return g;
+}
+const coinGeo = new THREE.TorusGeometry(0.7, 0.2, 8, 18), coinMat = new THREE.MeshLambertMaterial({ color: 0xffc400, emissive: 0x6a4a00 });
+
+/* ---------------- entities ---------------- */
+const enemies = [], coins = [], bullets = [], fx = [], flames = [];
+let boss = null, arch = null;
+const P = { x: 0, tx: 0, roll: 0, bob: 0 };
+const hand = { on: false, seen: 0, x: 0, g: 'none', ratio: 1.6, override: null };
+
+const bulletGeo = new THREE.SphereGeometry(0.16, 8, 6);
+function shoot(){
+  const c = CHARS[S.charId];
+  const m = new THREE.Mesh(bulletGeo, new THREE.MeshBasicMaterial({ color: c.color }));
+  if (c.w === 'bow'){ m.scale.set(0.7, 0.7, 5); }
+  const mz = new THREE.Vector3(); if (DR.weapon){ DR.weapon.updateWorldMatrix(true, false); mz.set(0, 0, DR.weapon.userData.muzzleZ || -0.3).applyMatrix4(DR.weapon.matrixWorld); } else mz.set(P.x + 0.4, 1.4, -1);
+  m.position.copy(mz); scene.add(m); bullets.push({ m, vz: -c.speed, dmg: c.dmg, life: 2 });
+  sfx('shoot');
+}
+const flameTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  r.addColorStop(0, 'rgba(255,255,200,1)'); r.addColorStop(0.35, 'rgba(255,170,40,.9)'); r.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+for (let i = 0; i < 44; i++){
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.visible = false; scene.add(s); flames.push({ s, life: 0, v: new THREE.Vector3() });
+}
+function emitFlame(){
+  const f = flames.find(f => f.life <= 0); if (!f) return;
+  const mouth = new THREE.Vector3(P.x, 0.2, -2.3);
+  f.s.position.copy(mouth).add(new THREE.Vector3((Math.random() - .5) * .3, (Math.random() - .5) * .3, 0));
+  f.v.set((Math.random() - .5) * 5, (Math.random() - .5) * 3, -(34 + Math.random() * 8)); f.life = f.max = 0.5; f.s.visible = true; f.s.scale.setScalar(0.6);
+}
+function boom(pos, color, n, size){
+  for (let i = 0; i < (n || 8); i++){
+    const m = new THREE.Mesh(bulletGeo, new THREE.MeshBasicMaterial({ color: color || 0xffd24d, transparent: true }));
+    m.position.copy(pos); m.scale.setScalar(size || 1.2); scene.add(m);
+    fx.push({ m, v: new THREE.Vector3((Math.random() - .5) * 10, (Math.random() - .5) * 10, (Math.random() - .5) * 10), life: 0.6 });
+  }
+}
+function clearWorld(){
+  for (const a of [enemies, coins, bullets, fx]){ a.forEach(o => scene.remove(o.m || o.g)); a.length = 0; }
+  if (boss){ scene.remove(boss.g); boss = null; }
+  if (arch){ scene.remove(arch); arch = null; }
+  flames.forEach(f => { f.life = 0; f.s.visible = false; });
+}
+
+/* ---------------- audio ---------------- */
+let actx = null;
+function sfx(kind){
+  if (S.muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.connect(g); g.connect(actx.destination);
+    const cfg = { shoot: ['square', 520, 180, .05, .06], coin: ['sine', 880, 1320, .12, .12], hit: ['sawtooth', 220, 70, .2, .2], boom: ['triangle', 300, 60, .25, .25], win: ['sine', 520, 1040, .4, .3], lose: ['sawtooth', 300, 90, .5, .25] }[kind];
+    if (!cfg) return; o.type = cfg[0]; o.frequency.setValueAtTime(cfg[1], t); o.frequency.exponentialRampToValueAtTime(cfg[2], t + cfg[3]);
+    g.gain.setValueAtTime(cfg[4], t); g.gain.exponentialRampToValueAtTime(0.001, t + cfg[3] + 0.05); o.start(t); o.stop(t + cfg[3] + 0.06);
+  } catch (e) {}
+}
+
+/* ---------------- input: keyboard / touch / hand ---------------- */
+const keys = {}; let touchSteer = null, fireHeld = false, brakeHeld = false;
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+const cv = $('c');
+cv.addEventListener('pointerdown', e => { touchSteer = e.clientX; });
+cv.addEventListener('pointermove', e => { if (touchSteer !== null) touchSteer = e.clientX; });
+addEventListener('pointerup', () => { touchSteer = null; }); addEventListener('pointercancel', () => { touchSteer = null; });
+const hold = (el, on, off) => { el.addEventListener('pointerdown', e => { e.stopPropagation(); on(); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => el.addEventListener(t, off)); };
+hold($('fireBtn'), () => { fireHeld = true; }, () => { fireHeld = false; });
+hold($('brakeBtn'), () => { brakeHeld = true; }, () => { brakeHeld = false; });
+function setTouchMode(on){ document.body.classList.toggle('touch', on); }
+if (matchMedia('(pointer:coarse)').matches) setTouchMode(true);
+
+/* ---------------- hand tracking (MediaPipe HandLandmarker) ---------------- */
+const video = $('v'); let landmarker = null, lastVT = -1, handCost = 12, lastHandAt = 0, gateLevel = 0, slowSince = 0, fpsEMA = 60;
+async function startCamera(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-api');
+  const tries = [{ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false }, { video: true, audio: false }];
+  let stream = null; for (const t of tries){ try { stream = await navigator.mediaDevices.getUserMedia(t); if (stream) break; } catch (e) {} }
+  if (!stream) throw new Error('no-stream');
+  video.srcObject = stream;
+  await new Promise(res => { if (video.readyState >= 2) return res(); video.onloadeddata = () => res(); setTimeout(res, 4000); });
+  try { await video.play(); } catch (e) {}
+  return video.videoWidth > 0;
+}
+async function initHands(){
+  const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45 };
+  try { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts); }
+  catch (e) { opts.baseOptions.delegate = 'CPU'; landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts); }
+  return !!landmarker;
+}
+const FIST = 1.2, OPEN = 1.75;
+function detectHand(now){
+  if (!landmarker || !hand.on || !video.videoWidth || video.currentTime === lastVT) return;
+  const gate = gateLevel >= 1 ? Math.max(100, handCost * 1.5) : Math.max(33, handCost * 1.5);
+  if (now - lastHandAt < gate) return;
+  lastHandAt = now; lastVT = video.currentTime;
+  const t0 = performance.now(); let res = null;
+  try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  handCost = handCost * 0.7 + (performance.now() - t0) * 0.3;
+  const lm = res && res.landmarks && res.landmarks[0]; if (!lm) return;
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), w = lm[0];
+  const tips = [8, 12, 16, 20], mcp = [5, 9, 13, 17];
+  const ratio = tips.reduce((s, i) => s + d(lm[i], w), 0) / mcp.reduce((s, i) => s + d(lm[i], w), 0);
+  hand.ratio = ratio; hand.seen = now;
+  hand.x = hand.x * 0.4 + ((0.5 - lm[9].x) / 0.3) * 0.6;       // camera is un-mirrored: image-left = user's right
+  hand.g = ratio < FIST ? 'fist' : ratio > OPEN ? 'open' : (hand.g === 'fist' && ratio < FIST + 0.15 ? 'fist' : hand.g === 'open' && ratio > OPEN - 0.15 ? 'open' : 'mid');
+}
+function handActive(now){ return hand.override ? true : (hand.on && now - hand.seen < 450); }
+function fpsGuard(dt, now){
+  fpsEMA = fpsEMA * 0.95 + (1 / Math.max(dt, 0.001)) * 0.05;
+  if (!hand.on || S.phase === 'start' || S.phase === 'over') { slowSince = 0; return; }
+  if (fpsEMA < 16){ if (!slowSince) slowSince = now; else if (now - slowSince > 3500){
+      slowSince = 0; if (gateLevel === 0){ gateLevel = 1; } else { hand.on = false; stopCamera(); setTouchMode(true); say('الجهاز تقيل على الكاميرا، حوّلنا للمس 👆', 3500); } } }
+  else slowSince = 0;
+}
+function stopCamera(){ try { const s = video.srcObject; if (s) s.getTracks().forEach(t => t.stop()); video.srcObject = null; } catch (e) {} }
+
+/* ---------------- UI helpers ---------------- */
+let sayT = 0; function say(msg, ms){ const s = $('status'); s.textContent = msg; s.classList.add('on'); clearTimeout(sayT); if (ms) sayT = setTimeout(() => s.classList.remove('on'), ms); }
+function hideSay(){ $('status').classList.remove('on'); }
+function bossMsg(t, cls){ const m = $('bossMsg'); m.textContent = t; m.className = 'on ' + (cls || ''); }
+function hideBossMsg(){ $('bossMsg').className = ''; }
+function updateHUD(){
+  $('score').textContent = S.score | 0; $('best').textContent = S.best | 0; $('gold').textContent = S.gold;
+  const tg = TARGETS[S.stage]; $('goalTxt').textContent = 'المرحلة ' + (S.stage + 1) + ' من ٣   🪙 ' + Math.min(S.gold, tg) + ' / ' + tg;
+  $('goalBar').style.width = Math.min(100, S.gold / tg * 100) + '%'; $('goal').classList.toggle('ok', S.gold >= tg);
+}
+function setChar(id){
+  if (!CHARS[id]) id = 'maryam'; S.charId = id; localStorage.setItem('skyChar', id);
+  document.querySelectorAll('.pcard').forEach(b => b.classList.toggle('sel', b.dataset.id === id));
+  $('overPic').src = 'pick-' + id + '.jpg?v=15'; attachGirl();
+}
+document.querySelectorAll('.pcard').forEach(b => b.addEventListener('click', () => setChar(b.dataset.id)));
+$('muteBtn').addEventListener('click', () => { S.muted = !S.muted; localStorage.setItem('skyMute', S.muted ? '1' : '0'); $('muteBtn').textContent = S.muted ? '🔇' : '🔊'; });
+$('muteBtn').textContent = S.muted ? '🔇' : '🔊';
+$('fsBtn').addEventListener('click', () => { const d = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else (d.requestFullscreen || d.webkitRequestFullscreen).call(d); } catch (e) {} });
+
+/* ---------------- game flow ---------------- */
+function startStage(i){
+  clearWorld(); S.stage = i; S.gold = 0; S.dist = 0; S.phase = 'play'; S.speed = CRUISE; S.bossWin = false; S.invul = 0; S.t = 0;
+  S.nextEnemy = 40; S.nextCoin = 30; S.hint = 0; hideBossMsg(); updateHUD();
+}
+function startGame(){
+  S.score = 0; $('start').classList.add('hide'); $('calib').classList.add('hide'); $('over').classList.add('hide'); startStage(0); sfx('coin');
+}
+function endGame(win){
+  S.phase = 'over'; hideBossMsg(); $('hint').textContent = '';
+  S.best = Math.max(S.best, S.score | 0); localStorage.setItem('skyBest', S.best);
+  $('overTitle').textContent = win ? 'كسبنا! خلصنا المراحل 🎉' : 'خسرنا المرحلة ' + (S.stage + 1) + ' 😢';
+  $('overScore').textContent = S.score | 0;
+  $('overMsg').textContent = win ? 'برافو يا ' + CHARS[S.charId].name + '!' : 'كنا محتاجين ' + TARGETS[S.stage] + ' عملة وجمعنا ' + S.gold + ' · جرّبي تاني!';
+  dragonAnim(win ? 'glide' : 'idle'); updateHUD();
+  setTimeout(() => { if (S.phase === 'over') $('over').classList.remove('hide'); }, 700);
+  sfx(win ? 'win' : 'lose');
+}
+function spawnEnemy(){
+  const e = makeEnemy(); const x = (Math.random() * 2 - 1) * XMAX, y = (Math.random() - .5) * 1.2;
+  e.position.set(x, y, -170); e.scale.setScalar(1.1); scene.add(e);
+  enemies.push({ g: e, x, y, hp: 2, vz: 8 + Math.random() * 6, hit: 0, ph: Math.random() * 6 });
+}
+function spawnCoinRow(){
+  const x = (Math.random() * 2 - 1) * (XMAX - 0.5), n = 3;
+  for (let i = 0; i < n; i++){ const m = new THREE.Mesh(coinGeo, coinMat); m.position.set(x, 0.1, -170 - i * 7); scene.add(m); coins.push({ m, x }); }
+}
+function spawnBoss(){
+  const g = makeEnemy(0x7a2cff); g.scale.setScalar(4.2); g.position.set(0, 0.5, -90); scene.add(g);
+  const need = TARGETS[S.stage]; boss = { g, hp: S.gold >= need ? 24 + S.stage * 6 : 9999, max: S.gold >= need ? 24 + S.stage * 6 : 9999, vulnerable: S.gold >= need, t: 0, x: 0, dive: false };
+  if (!boss.vulnerable) g.userData.body.material.color.set(0xb34a4a);
+  bossMsg(boss.vulnerable ? 'الوحش الكبير! اضربيه 🔥' : 'الوحش الكبير! عملاتنا ناقصة…', '');
+}
+function spawnArch(){
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x6a4a00 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(7, 0.7, 10, 40), mat); g.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.25, 8, 40), new THREE.MeshLambertMaterial({ color: 0xff5d8f })); g.add(ring2);
+  g.position.set(0, 0, -150); scene.add(g); arch = g;
+}
+function damageEnemy(en, d){
+  en.hp -= d; en.hit = 0.12;
+  if (en.hp <= 0 && !en.dead){ en.dead = true; S.score += 10; boom(en.g.position, 0xb97bff, 10, 1.4); sfx('boom'); scene.remove(en.g); updateHUD(); }
+}
+
+function update(dt, now){
+  S.t += dt;
+  /* inputs -> intent */
+  const ha = handActive(now), hg = hand.override ? hand.override.g : hand.g, hx = hand.override ? hand.override.x : hand.x;
+  let steer = null, fire = false, brake = false, mode = 'touch';
+  if (ha && S.handMode !== false || ha && hand.override){ mode = 'hand'; steer = Math.max(-1, Math.min(1, hx)) * XMAX; fire = hg === 'fist'; brake = hg === 'open'; }
+  else {
+    const k = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+    if (touchSteer !== null) steer = (touchSteer / innerWidth * 2 - 1) * XMAX; else if (k) steer = P.tx + k * 14 * dt; else steer = P.tx;
+    fire = fireHeld || keys.Space; brake = brakeHeld || keys.ArrowDown || keys.KeyS;
+  }
+  P.tx = Math.max(-XMAX, Math.min(XMAX, steer)); S.mode = mode;
+  const prev = P.x; P.x += (P.tx - P.x) * Math.min(1, dt * 6); P.roll += ((prev - P.x) * -0.12 / Math.max(dt, 0.001) * 0.1 - P.roll) * Math.min(1, dt * 6);
+  P.bob = Math.sin(S.t * 3) * 0.18;
+  rig.position.set(P.x, P.bob, 0); rig.rotation.z = Math.max(-0.5, Math.min(0.5, (P.x - P.tx) * 0.12));
+  const playing = S.phase === 'play' || S.phase === 'boss' || S.phase === 'finish';
+  const allowFire = (S.phase === 'play' || S.phase === 'boss') && !brake;
+  const speedT = S.phase === 'play' ? (brake ? 0 : CRUISE) : S.phase === 'finish' ? CRUISE : 0;
+  S.speed += (speedT - S.speed) * Math.min(1, dt * 4);
+  S.stopped = S.phase === 'play' && brake;
+  if (playing){ dragonAnim(S.stopped || S.phase === 'boss' ? 'glide' : 'flap'); }
+  if (DR.mixer) DR.mixer.update(dt); if (girlRec && girlRec.mixer) girlRec.mixer.update(dt);
+  /* camera */
+  camera.position.set(P.x * 0.55, 3.0, 7.4); camera.lookAt(P.x * 0.7, 0.5, -14);
+  /* scrolling world */
+  const adv = Math.max(S.speed, S.phase === 'play' ? 3 : 0) * dt;
+  clouds.forEach(c => { c.position.z += (S.speed * 0.8 + 2) * dt; if (c.position.z > 40) placeCloud(c, true); });
+  /* weapons */
+  S.fireAcc = (S.fireAcc || 0) + dt;
+  const fr = 1 / CHARS[S.charId].rate;
+  if (fire && allowFire){ S.firing = true; while (S.fireAcc >= fr){ S.fireAcc -= fr; shoot(); } emitFlame(); emitFlame(); } else { S.firing = false; S.fireAcc = Math.min(S.fireAcc, fr); }
+  flames.forEach(f => { if (f.life > 0){ f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.position.x += (P.x - f.s.position.x) * 0; const k = 1 - f.life / f.max; f.s.scale.setScalar(0.6 + k * 3.0); f.s.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) f.s.visible = false; } });
+  bullets.forEach(b => { b.m.position.z += b.vz * dt; b.life -= dt; });
+  for (let i = bullets.length - 1; i >= 0; i--){ const b = bullets[i];
+    let used = false;
+    for (const en of enemies){ if (en.dead) continue; if (Math.abs(en.g.position.z - b.m.position.z) < 1.6 && Math.hypot(en.g.position.x - b.m.position.x, en.g.position.y - b.m.position.y) < 1.5){ damageEnemy(en, b.dmg); used = true; break; } }
+    if (!used && boss && boss.vulnerable && Math.abs(boss.g.position.z - b.m.position.z) < 4 && Math.hypot(boss.g.position.x - b.m.position.x, boss.g.position.y - b.m.position.y) < 4.2){ boss.hp -= b.dmg; boss.hitT = 0.1; used = true; boom(b.m.position, 0xffe08a, 2, 0.7); }
+    else if (!used && boss && !boss.vulnerable && Math.abs(boss.g.position.z - b.m.position.z) < 4 && Math.hypot(boss.g.position.x - b.m.position.x, boss.g.position.y - b.m.position.y) < 4.2){ used = true; boom(b.m.position, 0xff8888, 2, 0.6); }
+    if (used || b.life <= 0){ scene.remove(b.m); bullets.splice(i, 1); } }
+  /* flame damage zone */
+  if (S.firing){ for (const en of enemies){ if (en.dead) continue; const dz = -en.g.position.z - 2; if (dz > 0 && dz < 20 && Math.abs(en.g.position.x - P.x) < 1.6 + dz * 0.1){ damageEnemy(en, 3 * dt * 1.0); } }
+    if (boss && boss.vulnerable){ const dz = -boss.g.position.z - 2; if (dz > 0 && dz < 24 && Math.abs(boss.g.position.x - P.x) < 4 + dz * 0.1){ boss.hp -= 3 * dt; boss.hitT = 0.1; } } }
+  /* spawning + movement per phase */
+  if (S.phase === 'play'){
+    S.dist += adv; S.nextEnemy -= adv; S.nextCoin -= adv;
+    if (S.nextEnemy <= 0){ spawnEnemy(); S.nextEnemy = 42 + Math.random() * 30; if (S.stage > 0 && Math.random() < 0.4) spawnEnemy(); }
+    if (S.nextCoin <= 0){ spawnCoinRow(); S.nextCoin = 52 + Math.random() * 14; }
+    if (S.dist >= STAGE_LEN){ S.phase = 'boss'; enemies.forEach(e => scene.remove(e.g)); enemies.length = 0; spawnBoss(); }
+    $('hint').textContent = S.stopped ? 'وقفنا ✋' : (S.dist < 60 ? (mode === 'hand' ? '🖐 حرّكي إيدك · ✊ اقفليها عشان تضربي' : '👆 اسحبي عشان تلفي · 🔥 زرار النار') : '');
+  } else $('hint').textContent = '';
+  enemies.forEach(en => { if (en.dead) return; en.g.position.z += (S.speed + en.vz) * dt; en.ph += dt * 2; en.g.position.y = en.y + Math.sin(en.ph) * 0.35;
+    en.g.userData.body.scale.setScalar(en.hit > 0 ? 1.18 : 1); en.hit -= dt; });
+  for (let i = enemies.length - 1; i >= 0; i--){ const en = enemies[i];
+    if (en.dead){ enemies.splice(i, 1); continue; }
+    const z = en.g.position.z;
+    if (z > -1.8 && z < 1.8 && Math.hypot(en.g.position.x - P.x, en.g.position.y - P.bob) < 2.0 && S.invul <= 0 && playing){ hurt(); damageEnemy(en, 99); enemies.splice(i, 1); continue; }
+    if (z > 14){ scene.remove(en.g); enemies.splice(i, 1); } }
+  for (let i = coins.length - 1; i >= 0; i--){ const c = coins[i]; c.m.position.z += S.speed * dt; c.m.rotation.y += dt * 4;
+    const z = c.m.position.z;
+    if (z > -1.6 && z < 1.8 && Math.abs(c.m.position.x - P.x) < 2.1){ S.gold++; S.score += 5; sfx('coin'); boom(c.m.position, 0xffe066, 4, 0.5); scene.remove(c.m); coins.splice(i, 1); updateHUD(); continue; }
+    if (z > 14){ scene.remove(c.m); coins.splice(i, 1); } }
+  S.invul -= dt; rig.visible = !(S.invul > 0 && Math.floor(S.invul * 14) % 2 === 0);
+  /* boss */
+  if (S.phase === 'boss' && boss){
+    boss.t += dt; const bz = boss.g.position.z;
+    if (boss.hitT > 0){ boss.hitT -= dt; boss.g.userData.body.scale.setScalar(1.08); } else boss.g.userData.body.scale.setScalar(1);
+    if (!boss.dive){
+      boss.g.position.z += (-30 - bz) * Math.min(1, dt * 1.2); boss.g.position.x = Math.sin(boss.t * 1.2) * 4.5; boss.g.position.y = 0.6 + Math.sin(boss.t * 2) * 0.5;
+      if (!boss.vulnerable && boss.t > 5){ boss.dive = true; bossMsg('الوحش غلبنا 😢 ناقص ' + (TARGETS[S.stage] - S.gold) + ' عملة', 'lose'); }
+      if (boss.vulnerable && boss.hp <= 0){ bossWon(); }
+    } else {
+      boss.g.position.z += 32 * dt; boss.g.position.x += (P.x - boss.g.position.x) * dt * 2;
+      if (boss.g.position.z > -3){ boom(boss.g.position, 0xff6666, 14, 2); sfx('lose'); S.phase = 'lostboss'; setTimeout(() => endGame(false), 600); scene.remove(boss.g); boss = null; }
+    }
+  }
+  if (S.phase === 'bosswin'){
+    S.bt -= dt; if (boss){ boss.g.scale.multiplyScalar(Math.max(0, 1 - dt * 1.6)); boss.g.position.y += dt * 3; }
+    if (S.bt <= 0){ if (boss){ scene.remove(boss.g); boss = null; } hideBossMsg();
+      if (S.stage >= 2){ S.phase = 'finish'; spawnArch(); S.fin = 0; bossMsg('الخط النهائي! 🏁', 'win'); } else startStage(S.stage + 1); }
+  }
+  if (S.phase === 'finish' && arch){ arch.position.z += (S.speed + 10) * dt; arch.rotation.z += dt * 0.6; S.fin += dt;
+    if (arch.position.z > 0 && S.phase === 'finish'){ S.phase = 'won'; boom(new THREE.Vector3(P.x, 1, -3), 0xffd23f, 24, 1.6); hideBossMsg(); setTimeout(() => endGame(true), 700); } }
+  /* fx */
+  for (let i = fx.length - 1; i >= 0; i--){ const f = fx[i]; f.life -= dt; f.m.position.addScaledVector(f.v, dt); f.m.material.opacity = Math.max(0, f.life / 0.6); f.m.position.z += S.speed * dt * 0.5;
+    if (f.life <= 0){ scene.remove(f.m); fx.splice(i, 1); } }
+  if (playing) { S.score += S.speed * dt * 0.05; $('score').textContent = S.score | 0; }
+}
+function hurt(){
+  S.invul = 1.2; sfx('hit'); if (S.gold > 0){ S.gold--; updateHUD(); }
+  say(S.gold >= 0 ? 'آخ! خسرنا عملة' : '', 900); boom(new THREE.Vector3(P.x, 0.5, -1), 0xff7a7a, 8, 1);
+}
+function bossWon(){
+  S.phase = 'bosswin'; S.bt = 2.2; S.score += 100; boom(boss.g.position, 0xb97bff, 24, 2.2); sfx('win'); bossMsg('كسبنا الوحش! 🎉', 'win'); updateHUD();
+}
+
+/* ---------------- screens / boot ---------------- */
+async function beginHands(){
+  $('start').classList.add('hide'); $('calib').classList.remove('hide'); $('goBtn').disabled = true; $('calibMsg').textContent = 'بنجهز الكاميرا…';
+  try {
+    if (!(await startCamera())) throw new Error('cam');
+    $('calibMsg').textContent = 'بنجهز تتبع اليد…';
+    if (!(await initHands())) throw new Error('hands');
+    hand.on = true; S.handMode = true; setTouchMode(false); gateLevel = 0;
+    $('calibMsg').textContent = 'ارفعي إيدك قدام الكاميرا…'; $('goBtn').disabled = false;
+    const t0 = performance.now(); const iv = setInterval(() => { if (!$('calib').classList.contains('hide')){ if (performance.now() - hand.seen < 500){ clearInterval(iv); $('calibMsg').textContent = 'شفنا إيدك ✋ يلا!'; } else if (performance.now() - t0 > 10000){ clearInterval(iv); $('calibMsg').textContent = 'لو مش شايفينك، العبي باللمس'; } } else clearInterval(iv); }, 200);
+  } catch (e) {
+    $('calib').classList.add('hide'); $('start').classList.remove('hide'); hand.on = false; S.handMode = false; setTouchMode(true); stopCamera();
+    say('مفيش كاميرا أو تتبع اليد مش متاح — العبي باللمس 👆', 4000);
+  }
+}
+$('startBtn').addEventListener('click', beginHands);
+$('goBtn').addEventListener('click', startGame);
+$('touchBtn').addEventListener('click', () => { hand.on = false; S.handMode = false; stopCamera(); setTouchMode(true); startGame(); });
+$('skipBtn').addEventListener('click', () => { hand.on = false; S.handMode = false; stopCamera(); setTouchMode(true); startGame(); });
+$('againBtn').addEventListener('click', () => { $('over').classList.add('hide'); if (hand.on || S.handMode){ startGame(); } else startGame(); });
+$('ver').textContent = 'sky v' + VERSION;
+setChar(S.charId); updateHUD();
+
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  $('goal').style.visibility = (S.phase === 'start') ? 'hidden' : 'visible';
+  detectHand(now); fpsGuard(Math.max((now - (frame.p || now)) / 1000, 0.001), now); frame.p = now;
+  if (S.phase === 'start' || S.phase === 'over' || S.phase === 'ready'){
+    S.t += dt; clouds.forEach(c => { c.position.z += 6 * dt; if (c.position.z > 40) placeCloud(c, true); });
+    rig.position.y = Math.sin(S.t * 2) * 0.2; camera.position.set(0, 3.0, 7.4); camera.lookAt(0, 0.5, -14);
+    if (DR.mixer) DR.mixer.update(dt); if (girlRec && girlRec.mixer) girlRec.mixer.update(dt);
+    if (S.phase === 'start' || S.phase === 'over') {}
+  } else { const n = S.steps || 1; for (let i = 0; i < n; i++) update(dt, now); }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+window.__sky = { S, P, hand, DR, enemies, coins, bullets, boss: () => boss, startGame, startStage, setChar, TARGETS, CHARS, THREE, scene, rig, camera,
+  setHand: (o) => { hand.override = o; }, info: () => ({ phase: S.phase, stage: S.stage, gold: S.gold, score: S.score | 0, dist: S.dist | 0, x: +P.x.toFixed(2), enemies: enemies.length, boss: boss ? Math.round(boss.hp) : null, dragon: DR.ok, clips: DR.clipNames, nativeSize: DR.nativeSize, scale: DR.scale, socket: !!DR.socket, girl: girlRec ? girlRec.state : 'none', fps: Math.round(fpsEMA) }) };
+</script>
+</body>
+</html>
