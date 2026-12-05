@@ -159,12 +159,12 @@
     <div>اقفز → تنط فوق الحاجز</div>
     <div>انزل بجسمك → تزحلق تحت البوابة</div>
   </div>
-  <div id="picker"><button class="pcard" data-id="maryam"><img id="pv-maryam" alt="" src="pick-maryam.jpg?v=15"><span>مريم</span></button><button class="pcard" data-id="malak"><img id="pv-malak" alt="" src="pick-malak.jpg?v=15"><span>ملك</span></button><button class="pcard" data-id="judy"><img id="pv-judy" alt="" src="pick-judy.jpg?v=15"><span>جودي</span></button></div>
+  <div id="picker"><button class="pcard" data-id="maryam"><img id="pv-maryam" alt="" src="pick-maryam.jpg?v=16"><span>مريم</span></button><button class="pcard" data-id="malak"><img id="pv-malak" alt="" src="pick-malak.jpg?v=16"><span>ملك</span></button><button class="pcard" data-id="judy"><img id="pv-judy" alt="" src="pick-judy.jpg?v=16"><span>جودي</span></button></div>
   <button class="btn" id="startBtn">يلا نلعب</button>
   <button class="btn ghost" id="kbBtn">العب بالكيبورد من غير كاميرا</button>
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
-  <p class="small" id="ver" dir="ltr">v15 · 3D</p>
+  <p class="small" id="ver" dir="ltr">v16 · 3D</p>
   <p class="small" dir="ltr" style="opacity:.45">Buildings and street lamps: KayKit City Builder Bits (Kay Lousberg) · CC0 1.0</p>
 </div>
 
@@ -177,7 +177,7 @@
 </div>
 
 <div class="screen hide" id="over">
-  <img id="overPic" alt="" src="pick-maryam.jpg?v=15">
+  <img id="overPic" alt="" src="pick-maryam.jpg?v=16">
   <h1 id="overTitle">خلصت الجولة</h1>
   <p class="big" id="overScore">0</p>
   <p id="overName" class="big" style="font-size:22px"></p>
@@ -197,7 +197,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    always work as fallback. Camera picture is never drawn.
    Models: KayKit (Kay Lousberg), CC0 1.0.
    ============================================================ */
-const VERSION = '15';
+const VERSION = '16';
 const LANES = [-2.4, 0, 2.4];
 const JUMP_DUR = 0.72, JUMP_H = 2.5;
 const SLIDE_DUR = 0.78;
@@ -594,7 +594,7 @@ function loadGirlGLB(id){
   const rec = GIRLS[id] = { state: 'loading' };
   rec.p = new Promise(res => {
     const to = setTimeout(() => { if (rec.state === 'loading'){ rec.state = 'failed'; res(rec); } }, 30000);
-    glbL.load(id + '.glb?v=15', g => {
+    glbL.load(id + '.glb?v=16', g => {
       try {
         clearTimeout(to);
         const model = g.scene;
@@ -630,7 +630,7 @@ function setCharacter(id){
   const rec0 = GIRLS[id];
   if (rec0 && rec0.state === 'ready') useGirlGLB(rec0);
   else loadGirlGLB(id).then(r => { if (S.charId === id && r.state === 'ready') useGirlGLB(r); });
-  const op = document.getElementById('overPic'); if (op) op.src = 'pick-' + id + '.jpg?v=15';
+  const op = document.getElementById('overPic'); if (op) op.src = 'pick-' + id + '.jpg?v=16';
   try { localStorage.setItem('neondash_char', id); } catch (e) {}
   document.querySelectorAll('.pcard').forEach(b => b.classList.toggle('sel', b.dataset.id === id));
 }
@@ -812,17 +812,28 @@ async function loadCharacter(){
   if (S.phase === 'ready') hideSay();
 }
 
-const BUILDINGS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-const cityTemplates = {};
+/* the three village houses (local GLB, Draco + WebP) + the KayKit street lamp from the CDN */
+const HOUSES = ['house3', 'house4', 'house5'];       // bakery, blue tower, cafe
+const houseTemplates = {}, cityTemplates = {};
 async function loadCity(){
-  const names = BUILDINGS.map(b => 'building_' + b + '_withoutBase').concat(['streetlight']);
-  await Promise.all(names.map(async n => {
+  const jobs = HOUSES.map(async n => {
     try {
-      const g = await loadGLTF(CITY, CITY_PATH + n + '.gltf');
-      g.scene.traverse(o => { if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; } });
-      cityTemplates[n] = g.scene; ASSET.loaded.push(n);
+      const g = await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error('timeout')), 25000);
+        glbL.load(n + '.glb?v=' + VERSION, g => { clearTimeout(to); res(g); }, undefined, e => { clearTimeout(to); rej(e); });
+      });
+      g.scene.traverse(o => { if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; const m = o.material; if (m){ m.metalness = 0; m.roughness = 0.85; } } });
+      houseTemplates[n] = g.scene; ASSET.loaded.push(n);
     } catch (e) { ASSET.failed.push(n); }
-  }));
+  });
+  const lamp = (async () => {
+    try {
+      const g = await loadGLTF(CITY, CITY_PATH + 'streetlight.gltf');
+      g.scene.traverse(o => { if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; } });
+      cityTemplates.streetlight = g.scene; ASSET.loaded.push('streetlight');
+    } catch (e) { ASSET.failed.push('streetlight'); }
+  })();
+  await Promise.all(jobs.concat([lamp]));
 }
 
 const SIGNS = [];
@@ -831,37 +842,31 @@ function makeSigns(){
   list.forEach(l => SIGNS.push(new THREE.MeshBasicMaterial({ map: signTexture(l[0], l[1], l[2]), toneMapped: false })));
 }
 
-const ROW = 9, ROWS = 20;       // building slots per side
+const ROW = 9, ROWS = 20;       // house slots per side
+const HOUSE_KEYS = ['house3', 'house4', 'house5'];   // bakery, blue tower, cafe
+const HOUSE_PATTERN = [0, 1, 2, 0, 2];               // tower once every five slots
+const HOUSE_W = 8.2;            // each house is scaled so it is this wide along the street
+const HOUSE_X = 13.0;           // house centres: the shopfronts land on the back edge of the pavement
 function buildStreet(){
   makeSigns();
-  const keys = Object.keys(cityTemplates).filter(k => k.indexOf('building') === 0);
+  const keys = HOUSE_KEYS.filter(k => houseTemplates[k]);
   const lampT = cityTemplates.streetlight;
   const lampGlow = new THREE.MeshBasicMaterial({ map: glowSprite('rgba(255,214,150,.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.0 });
   for (let i = 0; i < ROWS; i++){
     [-1, 1].forEach(side => {
       const g = new THREE.Group();
       if (keys.length){
-        const key = keys[(i * 3 + (side > 0 ? 1 : 0)) % keys.length];
-        const b = cityTemplates[key].clone(true);
+        const key = keys[HOUSE_PATTERN[(i + (side > 0 ? 2 : 0)) % HOUSE_PATTERN.length] % keys.length];
+        const b = houseTemplates[key].clone(true);
         const bb = new THREE.Box3().setFromObject(b);
-        const sx = 8.2 / (bb.max.x - bb.min.x), sy = sx * (1 + ((i * 7 + (side > 0 ? 3 : 0)) % 9) * 0.22);
-        b.scale.set(sx, sy, sx);
-        b.position.set(0, -bb.min.y * sy, 0);
-        // facade toward the road
+        const w = HOUSE_W + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 0.2;
+        const sc = w / Math.max(0.001, bb.max.x - bb.min.x);
+        b.scale.setScalar(sc);
+        b.position.set(0, -bb.min.y * sc, 0);
+        // facade toward the road (the houses are modelled facing +Z)
         const hold = new THREE.Group(); hold.add(b); hold.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
         g.add(hold);
-        const hgt = (bb.max.y - bb.min.y) * sy;
-        // neon sign on the road-facing wall
-        if (i % 2 === (side > 0 ? 0 : 1) || i % 3 === 0){
-          const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.4), SIGNS[(i + (side > 0 ? 3 : 0)) % SIGNS.length]);
-          sign.position.set(-side * 5.2, Math.min(hgt * 0.55, 7.5) + 1.2, 0);
-          sign.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-          g.add(sign);
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 4.6), basic([0x4de1ff, 0xff5db1, 0xffd166][i % 3]));
-          bar.position.set(-side * 5.2, Math.min(hgt * 0.55, 7.5) + 0.45, 0);
-          g.add(bar);
-        }
-        g.position.set(side * (14.2), 0, -i * ROW - 4);
+        g.position.set(side * HOUSE_X, 0, -i * ROW - 4);
       }
       world.add(g); pools.props.push({ g: g, type: 'bld' });
       // streetlight every other slot
@@ -1767,4 +1772,4 @@ window.__run = {
 };
 </script>
 </body>
-                                                           </html>
+</html>
