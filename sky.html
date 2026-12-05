@@ -121,7 +121,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
 
-const VERSION = '4';
+const VERSION = '5';
 const $ = id => document.getElementById(id);
 const TARGETS = [8, 8, 10];
 const STAGE_LEN = 640;          // metres per stage before the boss
@@ -331,7 +331,12 @@ function shoot(){
   const m = new THREE.Mesh(bulletGeo, new THREE.MeshBasicMaterial({ color: c.color }));
   if (c.w === 'bow'){ m.scale.set(0.7, 0.7, 5); }
   const mz = new THREE.Vector3(); if (DR.weapon){ DR.weapon.updateWorldMatrix(true, false); mz.set(0, 0, DR.weapon.userData.muzzleZ || -0.3).applyMatrix4(DR.weapon.matrixWorld); } else mz.set(P.x + 0.4, 1.4, -1);
-  m.position.copy(mz); scene.add(m); bullets.push({ m, vz: -c.speed, dmg: c.dmg, life: 2 });
+  m.position.copy(mz); scene.add(m);
+  /* aim at the closest monster ahead, so a shot fired from the dragon's muzzle actually reaches it */
+  let tgt = null, bestZ = -1e9;
+  for (const en of enemies){ if (en.dead) continue; const z = en.g.position.z; if (z < mz.z - 3 && z > bestZ){ bestZ = z; tgt = en.g; } }
+  if (boss && boss.g && boss.g.position.z < mz.z - 3 && boss.g.position.z > bestZ){ bestZ = boss.g.position.z; tgt = boss.g; }
+  bullets.push({ m, vz: -c.speed, dmg: c.dmg, life: 2, aimX: tgt ? tgt.position.x : mz.x, aimY: tgt ? tgt.position.y : 0.4 });
   sfx('shoot');
 }
 const flameTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 30);
@@ -533,12 +538,20 @@ function update(dt, now){
   const fr = 1 / CHARS[S.charId].rate;
   if (fire && allowFire){ S.firing = true; while (S.fireAcc >= fr){ S.fireAcc -= fr; shoot(); } emitFlame(); emitFlame(); } else { S.firing = false; S.fireAcc = Math.min(S.fireAcc, fr); }
   flames.forEach(f => { if (f.life > 0){ f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.position.x += (P.x - f.s.position.x) * 0; const k = 1 - f.life / f.max; f.s.scale.setScalar(1.0 + k * 3.6); f.s.material.opacity = Math.min(1, Math.max(0, f.life / f.max) * 1.6); if (f.life <= 0) f.s.visible = false; } });
-  bullets.forEach(b => { b.m.position.z += b.vz * dt; b.life -= dt; });
+  bullets.forEach(b => { b.pz = b.m.position.z; b.m.position.z += b.vz * dt; b.life -= dt;
+    const kx = Math.min(1, dt * 4.5), ky = Math.min(1, dt * 7);
+    b.m.position.x += (b.aimX - b.m.position.x) * kx;
+    b.m.position.y += (b.aimY - b.m.position.y) * ky; });
   for (let i = bullets.length - 1; i >= 0; i--){ const b = bullets[i];
     let used = false;
-    for (const en of enemies){ if (en.dead) continue; if (Math.abs(en.g.position.z - b.m.position.z) < 1.6 && Math.hypot(en.g.position.x - b.m.position.x, en.g.position.y - b.m.position.y) < 1.5){ damageEnemy(en, b.dmg); used = true; break; } }
-    if (!used && boss && boss.vulnerable && Math.abs(boss.g.position.z - b.m.position.z) < 4 && Math.hypot(boss.g.position.x - b.m.position.x, boss.g.position.y - b.m.position.y) < 4.2){ boss.hp -= b.dmg; boss.hitT = 0.1; used = true; boom(b.m.position, 0xffe08a, 2, 0.7); }
-    else if (!used && boss && !boss.vulnerable && Math.abs(boss.g.position.z - b.m.position.z) < 4 && Math.hypot(boss.g.position.x - b.m.position.x, boss.g.position.y - b.m.position.y) < 4.2){ used = true; boom(b.m.position, 0xff8888, 2, 0.6); }
+    /* swept test: a fast bullet can jump many units per frame, so check the whole segment it covered */
+    const zA = Math.min(b.pz == null ? b.m.position.z : b.pz, b.m.position.z) - 1.6;
+    const zB = Math.max(b.pz == null ? b.m.position.z : b.pz, b.m.position.z) + 1.6;
+    const inZ = z => z > zA && z < zB;
+    for (const en of enemies){ if (en.dead) continue; if (inZ(en.g.position.z) && Math.hypot(en.g.position.x - b.m.position.x, en.g.position.y - b.m.position.y) < 2.0){ damageEnemy(en, b.dmg); used = true; break; } }
+    const bzA = zA - 2.4, bzB = zB + 2.4;
+    if (!used && boss && boss.vulnerable && boss.g.position.z > bzA && boss.g.position.z < bzB && Math.hypot(boss.g.position.x - b.m.position.x, boss.g.position.y - b.m.position.y) < 4.2){ boss.hp -= b.dmg; boss.hitT = 0.1; used = true; boom(b.m.position, 0xffe08a, 2, 0.7); }
+    else if (!used && boss && !boss.vulnerable && boss.g.position.z > bzA && boss.g.position.z < bzB && Math.hypot(boss.g.position.x - b.m.position.x, boss.g.position.y - b.m.position.y) < 4.2){ used = true; boom(b.m.position, 0xff8888, 2, 0.6); }
     if (used || b.life <= 0){ scene.remove(b.m); bullets.splice(i, 1); } }
   /* flame damage zone */
   if (S.firing){ for (const en of enemies){ if (en.dead) continue; const dz = -en.g.position.z - 2; if (dz > 0 && dz < 20 && Math.abs(en.g.position.x - P.x) < 1.6 + dz * 0.1){ damageEnemy(en, 3 * dt * 1.0); } }
