@@ -159,13 +159,13 @@
     <div>اقفز → تنط فوق الحاجز</div>
     <div>انزل بجسمك → تزحلق تحت البوابة</div>
   </div>
-  <div id="picker"><button class="pcard" data-id="maryam"><img id="pv-maryam" alt="" src="pick-maryam.jpg?v=16"><span>مريم</span></button><button class="pcard" data-id="malak"><img id="pv-malak" alt="" src="pick-malak.jpg?v=16"><span>ملك</span></button><button class="pcard" data-id="judy"><img id="pv-judy" alt="" src="pick-judy.jpg?v=16"><span>جودي</span></button></div>
+  <div id="picker"><button class="pcard" data-id="maryam"><img id="pv-maryam" alt="" src="pick-maryam.jpg?v=17"><span>مريم</span></button><button class="pcard" data-id="malak"><img id="pv-malak" alt="" src="pick-malak.jpg?v=17"><span>ملك</span></button><button class="pcard" data-id="judy"><img id="pv-judy" alt="" src="pick-judy.jpg?v=17"><span>جودي</span></button></div>
   <button class="btn" id="startBtn">يلا نلعب</button>
   <button class="btn ghost" id="kbBtn">العب بالكيبورد من غير كاميرا</button>
   <p class="small">الكاميرا للتتبع بس — الصورة مش بتظهر ومفيش أي تسجيل أو إرسال. الكيبورد والأسهم شغالين كمان.</p>
   <p class="small" id="lastName"></p>
-  <p class="small" id="ver" dir="ltr">v16 · 3D</p>
-  <p class="small" dir="ltr" style="opacity:.45">Buildings and street lamps: KayKit City Builder Bits (Kay Lousberg) · CC0 1.0</p>
+  <p class="small" id="ver" dir="ltr">v17 · 3D</p>
+  <p class="small" dir="ltr" style="opacity:.45">Street lamps: KayKit City Builder Bits (Kay Lousberg) · CC0 1.0</p>
 </div>
 
 <div class="screen hide" id="calib">
@@ -177,7 +177,7 @@
 </div>
 
 <div class="screen hide" id="over">
-  <img id="overPic" alt="" src="pick-maryam.jpg?v=16">
+  <img id="overPic" alt="" src="pick-maryam.jpg?v=17">
   <h1 id="overTitle">خلصت الجولة</h1>
   <p class="big" id="overScore">0</p>
   <p id="overName" class="big" style="font-size:22px"></p>
@@ -197,7 +197,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    always work as fallback. Camera picture is never drawn.
    Models: KayKit (Kay Lousberg), CC0 1.0.
    ============================================================ */
-const VERSION = '16';
+const VERSION = '17';
 const LANES = [-2.4, 0, 2.4];
 const JUMP_DUR = 0.72, JUMP_H = 2.5;
 const SLIDE_DUR = 0.78;
@@ -594,7 +594,7 @@ function loadGirlGLB(id){
   const rec = GIRLS[id] = { state: 'loading' };
   rec.p = new Promise(res => {
     const to = setTimeout(() => { if (rec.state === 'loading'){ rec.state = 'failed'; res(rec); } }, 30000);
-    glbL.load(id + '.glb?v=16', g => {
+    glbL.load(id + '.glb?v=17', g => {
       try {
         clearTimeout(to);
         const model = g.scene;
@@ -630,7 +630,7 @@ function setCharacter(id){
   const rec0 = GIRLS[id];
   if (rec0 && rec0.state === 'ready') useGirlGLB(rec0);
   else loadGirlGLB(id).then(r => { if (S.charId === id && r.state === 'ready') useGirlGLB(r); });
-  const op = document.getElementById('overPic'); if (op) op.src = 'pick-' + id + '.jpg?v=16';
+  const op = document.getElementById('overPic'); if (op) op.src = 'pick-' + id + '.jpg?v=17';
   try { localStorage.setItem('neondash_char', id); } catch (e) {}
   document.querySelectorAll('.pcard').forEach(b => b.classList.toggle('sel', b.dataset.id === id));
 }
@@ -812,28 +812,24 @@ async function loadCharacter(){
   if (S.phase === 'ready') hideSay();
 }
 
-/* the three village houses (local GLB, Draco + WebP) + the KayKit street lamp from the CDN */
-const HOUSES = ['house3', 'house4', 'house5'];       // bakery, blue tower, cafe
-const houseTemplates = {}, cityTemplates = {};
-async function loadCity(){
-  const jobs = HOUSES.map(async n => {
-    try {
-      const g = await new Promise((res, rej) => {
-        const to = setTimeout(() => rej(new Error('timeout')), 25000);
-        glbL.load(n + '.glb?v=' + VERSION, g => { clearTimeout(to); res(g); }, undefined, e => { clearTimeout(to); rej(e); });
-      });
-      g.scene.traverse(o => { if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; const m = o.material; if (m){ m.metalness = 0; m.roughness = 0.85; } } });
-      houseTemplates[n] = g.scene; ASSET.loaded.push(n);
-    } catch (e) { ASSET.failed.push(n); }
+/* street furniture: the village houses, the trees and the street lamp, all local GLB (Draco + WebP) */
+const HOUSES = ['house3', 'house4', 'house5', 'house6'];   // bakery, blue tower, cafe, stone cottage
+const houseTemplates = {};
+let treeTpl = null, lampTpl = null;
+function loadLocal(name){
+  return new Promise((res, rej) => {
+    const to = setTimeout(() => rej(new Error('timeout')), 25000);
+    glbL.load(name + '.glb?v=' + VERSION, g => { clearTimeout(to); res(g); }, undefined, e => { clearTimeout(to); rej(e); });
+  }).then(g => {
+    g.scene.traverse(o => { if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; const m = o.material; if (m){ m.metalness = 0; m.roughness = 0.85; } } });
+    return g.scene;
   });
-  const lamp = (async () => {
-    try {
-      const g = await loadGLTF(CITY, CITY_PATH + 'streetlight.gltf');
-      g.scene.traverse(o => { if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; } });
-      cityTemplates.streetlight = g.scene; ASSET.loaded.push('streetlight');
-    } catch (e) { ASSET.failed.push('streetlight'); }
-  })();
-  await Promise.all(jobs.concat([lamp]));
+}
+async function loadCity(){
+  const jobs = HOUSES.map(async n => { try { houseTemplates[n] = await loadLocal(n); ASSET.loaded.push(n); } catch (e) { ASSET.failed.push(n); } });
+  jobs.push(loadLocal('tree').then(s => { treeTpl = s; ASSET.loaded.push('tree'); }).catch(() => ASSET.failed.push('tree')));
+  jobs.push(loadLocal('lamp').then(s => { lampTpl = s; ASSET.loaded.push('lamp'); }).catch(() => ASSET.failed.push('lamp')));
+  await Promise.all(jobs);
 }
 
 const SIGNS = [];
@@ -843,14 +839,16 @@ function makeSigns(){
 }
 
 const ROW = 9, ROWS = 20;       // house slots per side
-const HOUSE_KEYS = ['house3', 'house4', 'house5'];   // bakery, blue tower, cafe
-const HOUSE_PATTERN = [0, 1, 2, 0, 2];               // tower once every five slots
+const HOUSE_KEYS = ['house3', 'house4', 'house5', 'house6'];   // bakery, blue tower, cafe, stone cottage
+const HOUSE_PATTERN = [0, 1, 2, 3, 0, 2];            // tower once every six slots, cottage once
+const HOUSE_YAW = { house6: Math.PI };               // the cottage's door is on its -Z side
+const HOUSE_SIZE = { house6: 7.0 };                  // the cottage is a bit smaller than the shops
 const HOUSE_W = 8.2;            // each house is scaled so it is this wide along the street
 const HOUSE_X = 13.0;           // house centres: the shopfronts land on the back edge of the pavement
 function buildStreet(){
   makeSigns();
   const keys = HOUSE_KEYS.filter(k => houseTemplates[k]);
-  const lampT = cityTemplates.streetlight;
+  const lampT = lampTpl;
   const lampGlow = new THREE.MeshBasicMaterial({ map: glowSprite('rgba(255,214,150,.9)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.0 });
   for (let i = 0; i < ROWS; i++){
     [-1, 1].forEach(side => {
@@ -859,12 +857,13 @@ function buildStreet(){
         const key = keys[HOUSE_PATTERN[(i + (side > 0 ? 2 : 0)) % HOUSE_PATTERN.length] % keys.length];
         const b = houseTemplates[key].clone(true);
         const bb = new THREE.Box3().setFromObject(b);
-        const w = HOUSE_W + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 0.2;
+        const w = (HOUSE_SIZE[key] || HOUSE_W) + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 0.2;
         const sc = w / Math.max(0.001, bb.max.x - bb.min.x);
         b.scale.setScalar(sc);
         b.position.set(0, -bb.min.y * sc, 0);
-        // facade toward the road (the houses are modelled facing +Z)
-        const hold = new THREE.Group(); hold.add(b); hold.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        // facade toward the road (the shops face +Z, the cottage faces -Z)
+        const hold = new THREE.Group(); hold.add(b);
+        hold.rotation.y = (side < 0 ? Math.PI / 2 : -Math.PI / 2) + (HOUSE_YAW[key] || 0);
         g.add(hold);
         g.position.set(side * HOUSE_X, 0, -i * ROW - 4);
       }
@@ -874,15 +873,33 @@ function buildStreet(){
         const L = lampT.clone(true);
         const sc = 6.4; L.scale.set(sc, sc, sc);
         const lg = new THREE.Group();
-        const hold = new THREE.Group(); hold.add(L); hold.rotation.y = side < 0 ? Math.PI : 0; lg.add(hold);
-        // arm reaches toward -x in model space; after rotation it points to the road
+        const hold = new THREE.Group(); hold.add(L); hold.rotation.y = side < 0 ? 0 : Math.PI; lg.add(hold);
+        // the lantern arm reaches toward +x in model space; after rotation it points to the road
         lg.position.set(side * 5.1, 0, -i * ROW - 8);
         const halo = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), lampGlow);
-        halo.rotation.x = -Math.PI / 2; halo.position.set(-side * 2.6, 0.06, 0); lg.add(halo);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), basic(0xffe2b0));
-        bulb.position.set(-side * 1.45, 5.95, 0); lg.add(bulb);
+        halo.rotation.x = -Math.PI / 2; halo.position.set(-side * 1.35, 0.06, 0); lg.add(halo);
         world.add(lg); pools.props.push({ g: lg, type: 'lamp' });
       }
+    });
+  }
+  buildTrees();
+}
+/* a line of trees behind the shops, standing in the gaps between them */
+function buildTrees(){
+  if (!treeTpl) return;
+  for (let i = 0; i < ROWS; i++){
+    [-1, 1].forEach(side => {
+      const g = new THREE.Group();
+      const t = treeTpl.clone(true);
+      const bb = new THREE.Box3().setFromObject(t);
+      const h = 5.4 + ((i * 5 + (side > 0 ? 2 : 0)) % 4) * 0.8;
+      const sc = h / Math.max(0.001, bb.max.y - bb.min.y);
+      t.scale.setScalar(sc);
+      t.position.set(0, -bb.min.y * sc, 0);
+      t.rotation.y = (i * 1.9 + (side > 0 ? 1.3 : 0)) % 6.2832;
+      g.add(t);
+      g.position.set(side * (HOUSE_X + 6.2 + (i % 3) * 1.1), 0, -i * ROW - 8.5);
+      world.add(g); pools.props.push({ g: g, type: 'tree' });
     });
   }
 }

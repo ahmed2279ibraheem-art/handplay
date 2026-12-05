@@ -121,7 +121,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
 
-const VERSION = '3';
+const VERSION = '4';
 const $ = id => document.getElementById(id);
 const TARGETS = [8, 8, 10];
 const STAGE_LEN = 640;          // metres per stage before the boss
@@ -169,11 +169,16 @@ function placeCloud(c, far){
   c.scale.setScalar(0.8 + Math.random() * 1.6);
 }
 for (let i = 0; i < 46; i++){ const c = makeCloud(); placeCloud(c, false); scene.add(c); clouds.push(c); }
-const islands = [], HOUSES = ['house3.glb', 'house4.glb', 'house5.glb'];
+const islands = [], HOUSES = ['house3.glb', 'house4.glb', 'house5.glb', 'house6.glb'];
+let treeTpl = null;
 function placeIsland(c, far){ const side = Math.random() < 0.5 ? -1 : 1; c.position.set(side * (17 + Math.random() * 22), -4 + Math.random() * 8, far ? -300 - Math.random() * 40 : -300 + Math.random() * 330); }
-function loadIslands(){ HOUSES.forEach((h, i) => loadGLB(h + '?v=3').then(g => { fixMats(g.scene);
+function loadIslands(){
+  const tp = loadGLB('tree.glb?v=4').then(g => { fixMats(g.scene); treeTpl = g.scene; }).catch(() => {});
+  HOUSES.forEach((h, i) => tp.then(() => loadGLB(h + '?v=4')).then(g => { fixMats(g.scene);
   for (let k = 0; k < 3; k++){ const grp = new THREE.Group(), m = skelClone(g.scene), sc = 8 + Math.random() * 3; m.scale.setScalar(sc); m.position.y = 0.4; m.rotation.y = Math.PI;
+    if (h === 'house6.glb') m.rotation.y = 0;             // the cottage's door is on its -Z side
     const base = new THREE.Mesh(new THREE.CylinderGeometry(sc * 0.75, sc * 0.45, 1.6, 10), cloudMat); base.position.y = -0.4; grp.add(base); grp.add(m);
+    if (treeTpl && (k + i) % 2 === 0){ const t = skelClone(treeTpl); const ts = 3.4 + Math.random() * 1.8; t.scale.setScalar(ts); t.position.set(sc * 0.62, 0.4, sc * 0.34); t.rotation.y = Math.random() * 6.28; grp.add(t); }
     placeIsland(grp, false); scene.add(grp); islands.push(grp); } }).catch(e => console.warn('house failed', h))); }
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ color: 0xf2f9ff, transparent: true, opacity: 0.75, fog: true }));
 sea.rotation.x = -Math.PI / 2; sea.position.y = -34; scene.add(sea);
@@ -235,6 +240,27 @@ async function loadGirl0(id){
   } catch (e) { rec.state = 'failed'; console.warn('girl failed', id, e && e.message); }
   return rec;
 }
+const WEAPONS = {}, WEAPON_P = {};
+['bow', 'pistol'].forEach(id => { WEAPON_P[id] = loadGLB(id + '.glb?v=4').then(g => { fixMats(g.scene); WEAPONS[id] = g.scene; }).catch(() => {}); });
+/* the real bow and pistol: scaled to the girl, barrel/arrow pointing +Z (the girl's forward inside her holder) */
+function weaponModel(id){
+  const src = WEAPONS[id]; if (!src) return null;
+  const m = skelClone(src), bb = new THREE.Box3().setFromObject(m), size = bb.getSize(new THREE.Vector3());
+  const sc = (id === 'bow' ? 0.6 : 0.24) / Math.max(0.001, Math.max(size.x, size.y, size.z));
+  m.scale.setScalar(sc);
+  const c = bb.getCenter(new THREE.Vector3());
+  m.position.set(-c.x * sc, -c.y * sc, -c.z * sc);
+  const hold = new THREE.Group(); hold.add(m);
+  hold.rotation.y = id === 'pistol' ? -Math.PI / 2 : 0;   // the pistol's barrel runs along +X; the bow's arrow already points along +Z
+  const w = new THREE.Group(); w.add(hold);
+  w.userData.muzzleZ = id === 'bow' ? 0.3 : 0.16;
+  return w;
+}
+function makeWeapon(girlId){
+  const wid = (CHARS[girlId] || {}).w;
+  const real = (wid === 'bow' || wid === 'pistol') ? weaponModel(wid) : null;
+  return real || placeholderWeapon(girlId);
+}
 function placeholderWeapon(id){
   const c = CHARS[id], w = new THREE.Group(), dark = new THREE.MeshLambertMaterial({ color: 0x2b2f3a }), col = new THREE.MeshLambertMaterial({ color: c.color });
   const L = c.w === 'akm' ? 0.55 : c.w === 'bow' ? 0.5 : 0.28;
@@ -252,9 +278,11 @@ async function attachGirl(){
   girlHolder.scale.setScalar(inv * 2.0);                // girl is 1.0 m native -> ~2.0 world units tall
   if (rec.state === 'ready'){ girlHolder.add(rec.wrap); rec.mixer.stopAllAction(); const a = rec.actions['idle'] || Object.values(rec.actions)[0]; if (a) a.reset().play(); girlRec = rec; }
   else { const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 4, 8), new THREE.MeshLambertMaterial({ color: CHARS[id].color })); p.position.y = 0.5; girlHolder.add(p); girlRec = null; }
-  const wp = placeholderWeapon(id); wp.position.set(0.22, 0.62, -0.18); wp.rotation.y = 0; girlHolder.add(wp); DR.weapon = wp;
+  const wid = (CHARS[id] || {}).w;
+  if (WEAPON_P[wid]) await Promise.race([WEAPON_P[wid], new Promise(r => setTimeout(r, 4000))]);   // the real bow / pistol if it has arrived
+  const wp = makeWeapon(id); wp.position.set(0.22, 0.62, 0.18); wp.rotation.y = 0; girlHolder.add(wp); DR.weapon = wp;
   DR.socket.add(girlHolder);
-  DR.muzzleLocal = new THREE.Vector3(0.22, 0.62, -0.18 + (wp.userData.muzzleZ || -0.3));
+  DR.muzzleLocal = new THREE.Vector3(0.22, 0.62, 0.18 + (wp.userData.muzzleZ || 0.3));
 }
 loadDragon(); loadIslands();
 ['maryam', 'malak', 'judy'].forEach(id => loadGirl(id));
@@ -263,15 +291,22 @@ loadDragon(); loadIslands();
 const ballGeo = new THREE.SphereGeometry(1, 20, 14), eyeGeo = new THREE.SphereGeometry(0.28, 10, 8), pupGeo = new THREE.SphereGeometry(0.13, 8, 6);
 const matEye = new THREE.MeshLambertMaterial({ color: 0xffffff }), matPup = new THREE.MeshLambertMaterial({ color: 0x111111 });
 const MON = { ok: false, scene: null, clips: null };
-loadGLB('monster2.glb?v=3').then(g => { fixMats(g.scene); MON.scene = g.scene; MON.clips = g.animations; MON.ok = true; }).catch(e => console.warn('monster failed', e));
+function useMonster(g){ fixMats(g.scene); MON.scene = g.scene; MON.clips = g.animations; MON.ok = true; }
+loadGLB('skymonster.glb?v=4').then(useMonster).catch(e => {
+  console.warn('skymonster failed', e && e.message);
+  loadGLB('monster2.glb?v=4').then(useMonster).catch(e2 => console.warn('monster failed', e2 && e2.message));
+});
 const mixers = [];
 function makeEnemy(color, big){
   if (MON.ok){
     const g = new THREE.Group(), inner = new THREE.Group(), m = skelClone(MON.scene); fixMats(m);
-    m.rotation.y = Math.PI;                       // monster faces -Z natively; it flies toward the camera (+Z)
+    m.rotation.y = Math.PI;                       // the monster's face is on -Z; it flies toward the camera (+Z)
     m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); if (color && big && color !== 0x7a2cff) o.material.color.multiplyScalar(0.6).lerp(new THREE.Color(0xff4040), 0.35); } });
-    inner.add(m); inner.position.y = -0.5; g.add(inner);
-    const mx = new THREE.AnimationMixer(m); const clip = MON.clips.find(c => /idle/i.test(c.name)) || MON.clips[0]; if (clip) mx.clipAction(clip).play();
+    const bb = new THREE.Box3().setFromObject(m), mh = bb.max.y - bb.min.y;
+    inner.add(m); inner.position.y = -mh * 0.5; g.add(inner);
+    const mx = new THREE.AnimationMixer(m);
+    const want = big ? /glide|idle/i : /flap|idle/i;
+    const clip = MON.clips.find(c => want.test(c.name)) || MON.clips[0]; if (clip) mx.clipAction(clip).play();
     mx.update(Math.random() * 2); g.userData.mixer = mx; g.userData.body = inner; g.userData.model = true; return g;
   }
   return makeEnemyBall(color);
